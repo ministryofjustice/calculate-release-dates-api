@@ -86,4 +86,50 @@ class ConsumerControllerTest {
     )
     verify(latestCalculationService, times(1)).latestCalculationForPrisoner(prisonerNumber)
   }
+
+  @Test
+  fun `Test GET of get release dates for an unknown prisoner MUST return a 404 (NotFound)`() {
+
+  }
+
+  @Test
+  fun `Test GET of get release dates for a Malformed prisoner number MUST return a 400 (BadRequest)`() {
+
+  }
+
+  @Test
+  fun `Test GET of get release dates for a known prisoner with no recorded dates MUST return en empty list of dates for prisoner`() {
+
+  }
+
+  @Test
+  fun `Test POST of get release dates for prisoners with known prisoners MUST return list of prisoners with recorded dates for each prisoner`() {
+
+  }
+
+  @Test
+  fun `Test POST of get release dates for prisoners with known duplicate prisoners`() {
+
+  }
+
+  @Test
+  fun `Test POST of get release dates for prisoners with known prisoners with no recorded dates`() {
+
+  }
+
+  @Test
+  fun `Test POST of get release dates for prisoners with unknown prisoners`() {
+
+  }
+
+  @Test
+  fun `Test POST of get release dates for prisoners too many prisoners MUST return an empty list (400 Bad Request)`() {
+
+  }
+
+  @Test
+  fun `Test POST of get release dates for prisoners MALFORMED prisoner MUST return an empty list (400 Bad Request)`() {
+
+  }
 }
+

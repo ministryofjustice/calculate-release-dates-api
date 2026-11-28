@@ -1,5 +1,7 @@
 package uk.gov.justice.digital.hmpps.calculatereleasedatesapi.resource
 
+import arrow.core.Either
+import arrow.core.right
 import io.swagger.v3.oas.annotations.Operation
 import io.swagger.v3.oas.annotations.Parameter
 import io.swagger.v3.oas.annotations.responses.ApiResponse
@@ -78,7 +80,7 @@ class ConsumerController(
   fun getReleaseDatesForPrisoner(
     @RequestBody
     releaseDatesRequest: ReleaseDatesRequest,
-  ): List<ReleaseDates> {
+  ): Either<List<String>, List<ReleaseDates>> {
     log.info("Request received to get release dates for prisoner")
     return listOf(
       ReleaseDates(
@@ -86,7 +88,7 @@ class ConsumerController(
         ReleaseDatesSource(SourceType.BOOKING, 123456),
         listOf(ReleaseDate(LocalDate.now(), ReleaseDateType.SED)),
       ),
-    )
+    ).right()
   }
 
   companion object {
