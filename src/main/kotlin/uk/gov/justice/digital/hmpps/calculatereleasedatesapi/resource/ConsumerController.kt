@@ -54,7 +54,7 @@ class ConsumerController(
     log.info("Request received to get release dates for prisoner $prisonerNumber")
     val result = latestCalculationService.latestCalculationForPrisoner(prisonerNumber)
     return ReleaseDates(
-      "",
+      prisonerNumber,
       ReleaseDatesSource(SourceType.BOOKING, 123456),
       listOf(ReleaseDate(LocalDate.now(), ReleaseDateType.SED)),
     )
