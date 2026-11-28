@@ -77,7 +77,7 @@ class ConsumerController(
   )
   fun getReleaseDatesForPrisoner(
     @RequestBody
-    releaseDatesRequest: ReleaseDatesRequest
+    releaseDatesRequest: ReleaseDatesRequest,
   ): List<ReleaseDates> {
     log.info("Request received to get release dates for prisoner")
     return listOf(
