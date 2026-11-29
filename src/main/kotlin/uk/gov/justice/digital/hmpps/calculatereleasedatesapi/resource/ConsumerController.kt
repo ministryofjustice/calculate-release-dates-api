@@ -89,14 +89,17 @@ class ConsumerController(
   ): ReleaseDatesBulkResponse {
     log.info("Request received to get release dates for prisoner")
     val result = latestCalculationService.latestCalculationForPrisoners(releaseDatesRequest.prisonerNumbers)
-    return ReleaseDatesBulkResponse(
-      listOf(
-        ReleaseDates(
-          "",
-          ReleaseDatesSource(SourceType.BOOKING, 123456),
-          listOf(ReleaseDate(LocalDate.now(), ReleaseDateType.SED)),
-        ),
-      )
+    result.fold(
+      { errors -> return ReleaseDatesBulkResponse(
+        notFound = errors,
+      )},
+      { latestCalculations -> return ReleaseDatesBulkResponse(
+        releaseDates = latestCalculations.map { latestCalculation -> ReleaseDates(
+          latestCalculation.prisonerId,
+          ReleaseDatesSource(SourceType.BOOKING, latestCalculation.bookingId),
+          latestCalculation.dates.map { d -> ReleaseDate(d.date, d.type) },
+        )}
+      )}
     )
   }
 
