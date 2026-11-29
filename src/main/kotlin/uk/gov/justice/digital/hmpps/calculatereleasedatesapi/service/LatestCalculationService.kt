@@ -81,10 +81,23 @@ class LatestCalculationService(
 
   @Transactional(readOnly = true)
   fun latestCalculationForPrisoners(prisonerIds: List<String>): Either<List<String>, List<LatestCalculation>> =
-    if (prisonerIds.isEmpty()) {
-      emptyList<String>().left()
+    if (prisonerIds.isEmpty() || prisonerIds.size > 1000) {
+      return emptyList<String>().left()
     } else {
-      emptyList<LatestCalculation>().right()
+      val notFound = mutableListOf<String>()
+      val latestCalculation = mutableListOf<LatestCalculation>()
+
+      for (prisonerId in prisonerIds.toSet()) {
+        latestCalculationForPrisoner(prisonerId).fold(
+          ifLeft = { notFound.add(it) },
+          ifRight = { latestCalculation.add(it) },
+        )
+      }
+
+      if (notFound.isNotEmpty()) {
+        return notFound.left()
+      }
+      return latestCalculation.right()
     }
 
   @Transactional(readOnly = true)
