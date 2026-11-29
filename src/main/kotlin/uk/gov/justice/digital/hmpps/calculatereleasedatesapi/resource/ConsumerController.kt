@@ -1,6 +1,7 @@
 package uk.gov.justice.digital.hmpps.calculatereleasedatesapi.resource
 
 import arrow.core.Either
+import arrow.core.getOrElse
 import arrow.core.right
 import io.swagger.v3.oas.annotations.Operation
 import io.swagger.v3.oas.annotations.Parameter
@@ -19,6 +20,7 @@ import org.springframework.web.bind.annotation.ResponseBody
 import org.springframework.web.bind.annotation.RestController
 import uk.gov.justice.digital.hmpps.calculatereleasedatesapi.enumerations.ReleaseDateType
 import uk.gov.justice.digital.hmpps.calculatereleasedatesapi.enumerations.SourceType
+import uk.gov.justice.digital.hmpps.calculatereleasedatesapi.exceptions.NoActiveBookingException
 import uk.gov.justice.digital.hmpps.calculatereleasedatesapi.model.ReleaseDate
 import uk.gov.justice.digital.hmpps.calculatereleasedatesapi.model.ReleaseDates
 import uk.gov.justice.digital.hmpps.calculatereleasedatesapi.model.ReleaseDatesRequest
@@ -55,10 +57,13 @@ class ConsumerController(
   ): ReleaseDates {
     log.info("Request received to get release dates for prisoner $prisonerNumber")
     val result = latestCalculationService.latestCalculationForPrisoner(prisonerNumber)
-    return ReleaseDates(
-      prisonerNumber,
-      ReleaseDatesSource(SourceType.BOOKING, 123456),
-      listOf(ReleaseDate(LocalDate.now(), ReleaseDateType.SED)),
+    result.fold(
+      { problemMessage -> throw NoActiveBookingException(problemMessage) },
+      { latestCalculation -> return ReleaseDates(
+        prisonerNumber,
+        ReleaseDatesSource(SourceType.BOOKING, 123456),
+        listOf(ReleaseDate(LocalDate.now(), ReleaseDateType.SED)),
+      )}
     )
   }
 

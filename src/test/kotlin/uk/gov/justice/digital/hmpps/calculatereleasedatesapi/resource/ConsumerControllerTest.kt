@@ -1,6 +1,7 @@
 package uk.gov.justice.digital.hmpps.calculatereleasedatesapi.resource
 
 import arrow.core.left
+import arrow.core.right
 import com.fasterxml.jackson.databind.ObjectMapper
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.BeforeEach
@@ -24,14 +25,21 @@ import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get
 import org.springframework.test.web.servlet.result.MockMvcResultMatchers.content
 import org.springframework.test.web.servlet.result.MockMvcResultMatchers.status
 import org.springframework.test.web.servlet.setup.MockMvcBuilders
+import org.springframework.web.reactive.function.client.WebClientResponseException
 import uk.gov.justice.digital.hmpps.calculatereleasedatesapi.config.ControllerAdvice
+import uk.gov.justice.digital.hmpps.calculatereleasedatesapi.config.ErrorResponse
 import uk.gov.justice.digital.hmpps.calculatereleasedatesapi.enumerations.ReleaseDateType
 import uk.gov.justice.digital.hmpps.calculatereleasedatesapi.enumerations.SourceType
+import uk.gov.justice.digital.hmpps.calculatereleasedatesapi.model.CalculationSource
+import uk.gov.justice.digital.hmpps.calculatereleasedatesapi.model.DetailedDate
+import uk.gov.justice.digital.hmpps.calculatereleasedatesapi.model.LatestCalculation
 import uk.gov.justice.digital.hmpps.calculatereleasedatesapi.model.ReleaseDate
+import uk.gov.justice.digital.hmpps.calculatereleasedatesapi.model.ReleaseDateHint
 import uk.gov.justice.digital.hmpps.calculatereleasedatesapi.model.ReleaseDates
 import uk.gov.justice.digital.hmpps.calculatereleasedatesapi.model.ReleaseDatesSource
 import uk.gov.justice.digital.hmpps.calculatereleasedatesapi.service.LatestCalculationService
 import java.time.LocalDate
+import java.time.LocalDateTime
 import kotlin.test.assertTrue
 
 @ExtendWith(SpringExtension::class)
@@ -67,6 +75,38 @@ class ConsumerControllerTest {
   @Test
   fun `Test GET of get release dates for a known prisoner`() {
     val prisonerNumber = "A1234AA"
+    val bookingId: Long = 1
+    val calculationReason = "Initial check"
+    val calculationSource = CalculationSource.CRDS
+    val dates = listOf(
+      DetailedDate(
+        ReleaseDateType.SED,
+        "description",
+        LocalDate.now().minusDays(1),
+        listOf(ReleaseDateHint(text = ""))
+      )
+    )
+    val calculatedByUsername = "SYSTEM"
+    val calculatedByDisplayName = "SYSTEM"
+    val calculationType = "Unknown"
+    val latestCalculation = LatestCalculation(
+      prisonerNumber,
+      bookingId,
+      LocalDateTime.now(),
+      null,
+      null,
+      null,
+      calculationReason,
+      null,
+      null,
+      calculationSource,
+      dates,
+      calculatedByUsername,
+      null,
+      calculatedByDisplayName,
+      null,
+      calculationType
+    )
     val releaseDates = ReleaseDates(
       prisonerNumber,
       ReleaseDatesSource(SourceType.BOOKING, 123456),
@@ -74,7 +114,7 @@ class ConsumerControllerTest {
     )
 
     whenever(latestCalculationService.latestCalculationForPrisoner(prisonerNumber)).thenReturn(
-      "".left(),
+      latestCalculation.right(),
     )
 
     val result = mvc.perform(get("/person/$prisonerNumber/release-dates").accept(APPLICATION_JSON))
@@ -95,7 +135,21 @@ class ConsumerControllerTest {
 
   @Test
   fun `Test GET of get release dates for an unknown prisoner MUST return a 404 (NotFound)`() {
-    assertTrue { true }
+    val prisonerNumber = "A1234AA"
+    val expectedErrorMessage = "Prisoner $prisonerNumber could not found"
+
+    whenever(latestCalculationService.latestCalculationForPrisoner(prisonerNumber)).thenReturn(
+      expectedErrorMessage.left(),
+    )
+
+    val result = mvc.perform(get("/person/$prisonerNumber/release-dates").accept(APPLICATION_JSON))
+      .andExpect(status().isNotFound)
+      .andExpect(content().contentType(APPLICATION_JSON))
+      .andReturn()
+
+    assertThat(mapper.readValue(result.response.contentAsString, ErrorResponse::class.java).developerMessage).isEqualTo(
+      expectedErrorMessage,
+    )
   }
 
   @Test
@@ -138,4 +192,3 @@ class ConsumerControllerTest {
     assertTrue { true }
   }
 }
-
