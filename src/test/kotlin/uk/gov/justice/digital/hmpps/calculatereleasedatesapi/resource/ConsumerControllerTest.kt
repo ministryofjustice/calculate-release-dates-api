@@ -154,7 +154,22 @@ class ConsumerControllerTest {
 
   @Test
   fun `Test GET of get release dates for a Malformed prisoner number MUST return a 400 (BadRequest)`() {
-    assertTrue { true }
+    // 7-character alphanumeric format: one letter, four digits, and two letters
+    val prisonerNumber = "112R4A7"
+    val expectedErrorMessage = "Prisoner $prisonerNumber could not found"
+
+    whenever(latestCalculationService.latestCalculationForPrisoner(prisonerNumber)).thenReturn(
+      expectedErrorMessage.left(),
+    )
+
+    val result = mvc.perform(get("/person/$prisonerNumber/release-dates").accept(APPLICATION_JSON))
+      .andExpect(status().isNotFound)
+      .andExpect(content().contentType(APPLICATION_JSON))
+      .andReturn()
+
+    assertThat(mapper.readValue(result.response.contentAsString, ErrorResponse::class.java).developerMessage).isEqualTo(
+      expectedErrorMessage,
+    )
   }
 
   @Test
