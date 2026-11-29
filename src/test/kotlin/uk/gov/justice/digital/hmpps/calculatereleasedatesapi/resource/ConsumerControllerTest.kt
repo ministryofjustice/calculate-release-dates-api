@@ -22,6 +22,7 @@ import org.springframework.test.context.junit.jupiter.SpringExtension
 import org.springframework.test.context.web.WebAppConfiguration
 import org.springframework.test.web.servlet.MockMvc
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get
+import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post
 import org.springframework.test.web.servlet.result.MockMvcResultMatchers.content
 import org.springframework.test.web.servlet.result.MockMvcResultMatchers.status
 import org.springframework.test.web.servlet.setup.MockMvcBuilders
@@ -36,6 +37,7 @@ import uk.gov.justice.digital.hmpps.calculatereleasedatesapi.model.LatestCalcula
 import uk.gov.justice.digital.hmpps.calculatereleasedatesapi.model.ReleaseDate
 import uk.gov.justice.digital.hmpps.calculatereleasedatesapi.model.ReleaseDateHint
 import uk.gov.justice.digital.hmpps.calculatereleasedatesapi.model.ReleaseDates
+import uk.gov.justice.digital.hmpps.calculatereleasedatesapi.model.ReleaseDatesRequest
 import uk.gov.justice.digital.hmpps.calculatereleasedatesapi.model.ReleaseDatesSource
 import uk.gov.justice.digital.hmpps.calculatereleasedatesapi.service.LatestCalculationService
 import java.time.LocalDate
@@ -221,6 +223,27 @@ class ConsumerControllerTest {
     assertThat(responseObject.dates).isEmpty()
 
     verify(latestCalculationService, times(1)).latestCalculationForPrisoner(prisonerNumber)
+  }
+
+  @Test
+  fun `Test POST of get release dates for prisoners empty list`() {
+    val releaseDateRequest = ReleaseDatesRequest(emptyList())
+
+    val result = mvc.perform(
+      post("/person/release-dates")
+        .accept(APPLICATION_JSON)
+        .contentType(APPLICATION_JSON)
+        .content(mapper.writeValueAsString(releaseDateRequest)),
+    )
+      .andExpect(status().isOk)
+      .andExpect(content().contentType(APPLICATION_JSON))
+      .andReturn()
+
+    val responseObject = mapper.readValue(result.response.contentAsString, ReleaseDates::class.java)
+
+    assertThat(mapper.readValue(result.response.contentAsString, ErrorResponse::class.java).userMessage).contains(
+      "Validation failure"
+    )
   }
 
   @Test

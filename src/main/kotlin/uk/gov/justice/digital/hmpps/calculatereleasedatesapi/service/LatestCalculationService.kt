@@ -80,6 +80,14 @@ class LatestCalculationService(
     }
 
   @Transactional(readOnly = true)
+  fun latestCalculationForPrisoners(prisonerIds: List<String>): Either<List<String>, List<LatestCalculation>> =
+    if (prisonerIds.isEmpty()) {
+      emptyList<String>().left()
+    } else {
+      emptyList<LatestCalculation>().right()
+    }
+
+  @Transactional(readOnly = true)
   fun latestCalculationOverviewForPrisoner(prisonerId: String, numberOfRecentCalculations: Int): Either<String, PrisonerCalculationOverview> = getLatestBookingFromPrisoner(prisonerId)
     .map { bookingId -> prisonService.getOffenderKeyDates(bookingId).fold({ bookingId to null }, { bookingId to it }) }
     .map { (bookingId, latestNomisCalculation) ->

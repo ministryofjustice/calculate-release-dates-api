@@ -1,8 +1,10 @@
 package uk.gov.justice.digital.hmpps.calculatereleasedatesapi.model
 
 import io.swagger.v3.oas.annotations.media.Schema
+import jakarta.validation.constraints.NotEmpty
 
 data class ReleaseDatesRequest(
   @Schema(description = "Prisoner numbers to retrieve. Duplicates are accepted and collapsed.", example = "[A1234BC, B2345CD, Z9999ZZ]")
+  @NotEmpty
   val prisonerNumbers: List<String>,
 )

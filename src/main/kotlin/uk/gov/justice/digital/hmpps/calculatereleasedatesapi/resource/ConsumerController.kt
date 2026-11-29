@@ -1,13 +1,12 @@
 package uk.gov.justice.digital.hmpps.calculatereleasedatesapi.resource
 
-import arrow.core.Either
-import arrow.core.getOrElse
 import arrow.core.right
 import io.swagger.v3.oas.annotations.Operation
 import io.swagger.v3.oas.annotations.Parameter
 import io.swagger.v3.oas.annotations.responses.ApiResponse
 import io.swagger.v3.oas.annotations.responses.ApiResponses
 import io.swagger.v3.oas.annotations.tags.Tag
+import org.jetbrains.annotations.NotNull
 import org.slf4j.Logger
 import org.slf4j.LoggerFactory
 import org.springframework.http.MediaType
@@ -23,6 +22,7 @@ import uk.gov.justice.digital.hmpps.calculatereleasedatesapi.enumerations.Source
 import uk.gov.justice.digital.hmpps.calculatereleasedatesapi.exceptions.NoActiveBookingException
 import uk.gov.justice.digital.hmpps.calculatereleasedatesapi.model.ReleaseDate
 import uk.gov.justice.digital.hmpps.calculatereleasedatesapi.model.ReleaseDates
+import uk.gov.justice.digital.hmpps.calculatereleasedatesapi.model.ReleaseDatesBulkResponse
 import uk.gov.justice.digital.hmpps.calculatereleasedatesapi.model.ReleaseDatesRequest
 import uk.gov.justice.digital.hmpps.calculatereleasedatesapi.model.ReleaseDatesSource
 import uk.gov.justice.digital.hmpps.calculatereleasedatesapi.service.LatestCalculationService
@@ -84,16 +84,20 @@ class ConsumerController(
   )
   fun getReleaseDatesForPrisoner(
     @RequestBody
+    @NotNull
     releaseDatesRequest: ReleaseDatesRequest,
-  ): Either<List<String>, List<ReleaseDates>> {
+  ): ReleaseDatesBulkResponse {
     log.info("Request received to get release dates for prisoner")
-    return listOf(
-      ReleaseDates(
-        "",
-        ReleaseDatesSource(SourceType.BOOKING, 123456),
-        listOf(ReleaseDate(LocalDate.now(), ReleaseDateType.SED)),
-      ),
-    ).right()
+    val result = latestCalculationService.latestCalculationForPrisoners(releaseDatesRequest.prisonerNumbers)
+    return ReleaseDatesBulkResponse(
+      listOf(
+        ReleaseDates(
+          "",
+          ReleaseDatesSource(SourceType.BOOKING, 123456),
+          listOf(ReleaseDate(LocalDate.now(), ReleaseDateType.SED)),
+        ),
+      )
+    )
   }
 
   companion object {
