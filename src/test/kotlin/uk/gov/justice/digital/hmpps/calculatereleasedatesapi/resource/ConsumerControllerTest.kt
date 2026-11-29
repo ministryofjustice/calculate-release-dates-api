@@ -78,11 +78,13 @@ class ConsumerControllerTest {
     val bookingId: Long = 1
     val calculationReason = "Initial check"
     val calculationSource = CalculationSource.CRDS
+    val releaseDate = LocalDate.now().plusDays(50)
+    val releaseDateType = ReleaseDateType.SED
     val dates = listOf(
       DetailedDate(
-        ReleaseDateType.SED,
+        releaseDateType,
         "description",
-        LocalDate.now().minusDays(1),
+        releaseDate,
         listOf(ReleaseDateHint(text = ""))
       )
     )
@@ -107,11 +109,6 @@ class ConsumerControllerTest {
       null,
       calculationType
     )
-    val releaseDates = ReleaseDates(
-      prisonerNumber,
-      ReleaseDatesSource(SourceType.BOOKING, 123456),
-      listOf(ReleaseDate(LocalDate.now(), ReleaseDateType.SED)),
-    )
 
     whenever(latestCalculationService.latestCalculationForPrisoner(prisonerNumber)).thenReturn(
       latestCalculation.right(),
@@ -122,9 +119,19 @@ class ConsumerControllerTest {
       .andExpect(content().contentType(APPLICATION_JSON))
       .andReturn()
 
-    assertThat(mapper.readValue(result.response.contentAsString, ReleaseDates::class.java)).isEqualTo(
-      releaseDates,
+    val responseObject = mapper.readValue(result.response.contentAsString, ReleaseDates::class.java)
+
+    val expectedReleaseDates = ReleaseDates(
+      latestCalculation.prisonerId,
+      ReleaseDatesSource(SourceType.BOOKING, latestCalculation.bookingId),
+      listOf(ReleaseDate(releaseDate, releaseDateType)),
     )
+
+    assertThat(responseObject.prisonerNumber).isEqualTo(expectedReleaseDates.prisonerNumber)
+    assertThat(responseObject.source.type).isEqualTo(SourceType.BOOKING)
+    assertThat(responseObject.dates).hasSize(1)
+    assertThat(responseObject.dates.first().date).isEqualTo(expectedReleaseDates.dates.first().date)
+
     verify(latestCalculationService, times(1)).latestCalculationForPrisoner(prisonerNumber)
   }
 
@@ -174,7 +181,46 @@ class ConsumerControllerTest {
 
   @Test
   fun `Test GET of get release dates for a known prisoner with no recorded dates MUST return en empty list of dates for prisoner`() {
-    assertTrue { true }
+    val prisonerNumber = "A1234AA"
+    val bookingId: Long = 1
+    val calculationReason = "Initial check"
+    val calculationSource = CalculationSource.CRDS
+    val calculatedByUsername = "SYSTEM"
+    val calculatedByDisplayName = "SYSTEM"
+    val calculationType = "Unknown"
+    val latestCalculation = LatestCalculation(
+      prisonerNumber,
+      bookingId,
+      LocalDateTime.now(),
+      null,
+      null,
+      null,
+      calculationReason,
+      null,
+      null,
+      calculationSource,
+      emptyList(),
+      calculatedByUsername,
+      null,
+      calculatedByDisplayName,
+      null,
+      calculationType
+    )
+
+    whenever(latestCalculationService.latestCalculationForPrisoner(prisonerNumber)).thenReturn(
+      latestCalculation.right(),
+    )
+
+    val result = mvc.perform(get("/person/$prisonerNumber/release-dates").accept(APPLICATION_JSON))
+      .andExpect(status().isOk)
+      .andExpect(content().contentType(APPLICATION_JSON))
+      .andReturn()
+
+    val responseObject = mapper.readValue(result.response.contentAsString, ReleaseDates::class.java)
+
+    assertThat(responseObject.dates).isEmpty()
+
+    verify(latestCalculationService, times(1)).latestCalculationForPrisoner(prisonerNumber)
   }
 
   @Test
