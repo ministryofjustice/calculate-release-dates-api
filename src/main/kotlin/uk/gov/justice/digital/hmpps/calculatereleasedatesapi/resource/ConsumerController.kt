@@ -1,11 +1,11 @@
 package uk.gov.justice.digital.hmpps.calculatereleasedatesapi.resource
 
-import arrow.core.right
 import io.swagger.v3.oas.annotations.Operation
 import io.swagger.v3.oas.annotations.Parameter
 import io.swagger.v3.oas.annotations.responses.ApiResponse
 import io.swagger.v3.oas.annotations.responses.ApiResponses
 import io.swagger.v3.oas.annotations.tags.Tag
+import jakarta.validation.Valid
 import org.jetbrains.annotations.NotNull
 import org.slf4j.Logger
 import org.slf4j.LoggerFactory
@@ -17,7 +17,6 @@ import org.springframework.web.bind.annotation.RequestBody
 import org.springframework.web.bind.annotation.RequestMapping
 import org.springframework.web.bind.annotation.ResponseBody
 import org.springframework.web.bind.annotation.RestController
-import uk.gov.justice.digital.hmpps.calculatereleasedatesapi.enumerations.ReleaseDateType
 import uk.gov.justice.digital.hmpps.calculatereleasedatesapi.enumerations.SourceType
 import uk.gov.justice.digital.hmpps.calculatereleasedatesapi.exceptions.NoActiveBookingException
 import uk.gov.justice.digital.hmpps.calculatereleasedatesapi.model.ReleaseDate
@@ -26,7 +25,6 @@ import uk.gov.justice.digital.hmpps.calculatereleasedatesapi.model.ReleaseDatesB
 import uk.gov.justice.digital.hmpps.calculatereleasedatesapi.model.ReleaseDatesRequest
 import uk.gov.justice.digital.hmpps.calculatereleasedatesapi.model.ReleaseDatesSource
 import uk.gov.justice.digital.hmpps.calculatereleasedatesapi.service.LatestCalculationService
-import java.time.LocalDate
 
 @RestController
 @RequestMapping("/person", produces = [MediaType.APPLICATION_JSON_VALUE])
@@ -83,24 +81,13 @@ class ConsumerController(
     ],
   )
   fun getReleaseDatesForPrisoner(
+    @Valid
     @RequestBody
     @NotNull
     releaseDatesRequest: ReleaseDatesRequest,
   ): ReleaseDatesBulkResponse {
     log.info("Request received to get release dates for prisoner")
-    val result = latestCalculationService.latestCalculationForPrisoners(releaseDatesRequest.prisonerNumbers)
-    result.fold(
-      { errors -> return ReleaseDatesBulkResponse(
-        notFound = errors,
-      )},
-      { latestCalculations -> return ReleaseDatesBulkResponse(
-        releaseDates = latestCalculations.map { latestCalculation -> ReleaseDates(
-          latestCalculation.prisonerId,
-          ReleaseDatesSource(SourceType.BOOKING, latestCalculation.bookingId),
-          latestCalculation.dates.map { d -> ReleaseDate(d.date, d.type) },
-        )}
-      )}
-    )
+    return latestCalculationService.latestCalculationForPrisoners(releaseDatesRequest.prisonerNumbers.toSet())
   }
 
   companion object {

@@ -11,6 +11,7 @@ import org.springframework.web.reactive.function.client.WebClientResponseExcepti
 import uk.gov.justice.digital.hmpps.calculatereleasedatesapi.client.ManageUsersApiClient
 import uk.gov.justice.digital.hmpps.calculatereleasedatesapi.entity.CalculationRequest
 import uk.gov.justice.digital.hmpps.calculatereleasedatesapi.enumerations.CalculationStatus.CONFIRMED
+import uk.gov.justice.digital.hmpps.calculatereleasedatesapi.enumerations.SourceType
 import uk.gov.justice.digital.hmpps.calculatereleasedatesapi.manageusersapi.model.PrisonUserBasicDetails
 import uk.gov.justice.digital.hmpps.calculatereleasedatesapi.model.Agency
 import uk.gov.justice.digital.hmpps.calculatereleasedatesapi.model.CalculationBreakdown
@@ -20,6 +21,10 @@ import uk.gov.justice.digital.hmpps.calculatereleasedatesapi.model.LatestCalcula
 import uk.gov.justice.digital.hmpps.calculatereleasedatesapi.model.NomisCalculationReason
 import uk.gov.justice.digital.hmpps.calculatereleasedatesapi.model.OffenderKeyDates
 import uk.gov.justice.digital.hmpps.calculatereleasedatesapi.model.PrisonerCalculationOverview
+import uk.gov.justice.digital.hmpps.calculatereleasedatesapi.model.ReleaseDate
+import uk.gov.justice.digital.hmpps.calculatereleasedatesapi.model.ReleaseDates
+import uk.gov.justice.digital.hmpps.calculatereleasedatesapi.model.ReleaseDatesBulkResponse
+import uk.gov.justice.digital.hmpps.calculatereleasedatesapi.model.ReleaseDatesSource
 import uk.gov.justice.digital.hmpps.calculatereleasedatesapi.model.SentenceAndOffenceWithReleaseArrangements
 import uk.gov.justice.digital.hmpps.calculatereleasedatesapi.model.external.SentenceCalculationType
 import uk.gov.justice.digital.hmpps.calculatereleasedatesapi.repository.CalculationOutcomeHistoricOverrideRepository
@@ -80,25 +85,26 @@ class LatestCalculationService(
     }
 
   @Transactional(readOnly = true)
-  fun latestCalculationForPrisoners(prisonerIds: List<String>): Either<List<String>, List<LatestCalculation>> =
-    if (prisonerIds.isEmpty() || prisonerIds.size > 1000) {
-      return emptyList<String>().left()
-    } else {
-      val notFound = mutableListOf<String>()
-      val latestCalculation = mutableListOf<LatestCalculation>()
+  fun latestCalculationForPrisoners(prisonerIds: Set<String>): ReleaseDatesBulkResponse {
+    val notFound = mutableListOf<String>()
+    val latestCalculations = mutableListOf<LatestCalculation>()
 
-      for (prisonerId in prisonerIds.toSet()) {
-        latestCalculationForPrisoner(prisonerId).fold(
-          ifLeft = { notFound.add(it) },
-          ifRight = { latestCalculation.add(it) },
-        )
-      }
-
-      if (notFound.isNotEmpty()) {
-        return notFound.left()
-      }
-      return latestCalculation.right()
+    for (prisonerId in prisonerIds) {
+      latestCalculationForPrisoner(prisonerId).fold(
+        ifLeft = { notFound.add(it) },
+        ifRight = { latestCalculations.add(it) },
+      )
     }
+
+    return ReleaseDatesBulkResponse(
+      notFound = notFound,
+      releaseDates = latestCalculations.map { latestCalculation -> ReleaseDates(
+        latestCalculation.prisonerId,
+        ReleaseDatesSource(SourceType.BOOKING, latestCalculation.bookingId),
+        latestCalculation.dates.map { d -> ReleaseDate(d.date, d.type) },
+      )}
+    )
+  }
 
   @Transactional(readOnly = true)
   fun latestCalculationOverviewForPrisoner(prisonerId: String, numberOfRecentCalculations: Int): Either<String, PrisonerCalculationOverview> = getLatestBookingFromPrisoner(prisonerId)
