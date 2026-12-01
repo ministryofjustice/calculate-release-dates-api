@@ -59,10 +59,11 @@ class ConsumerController(
       { problemMessage -> throw NoActiveBookingException(problemMessage) },
       { latestCalculation ->
         return ReleaseDates(
-        latestCalculation.prisonerId,
-        ReleaseDatesSource(SourceType.BOOKING, latestCalculation.bookingId),
-        latestCalculation.dates.map { d -> ReleaseDate(d.date, d.type) },
-      )}
+          latestCalculation.prisonerId,
+          ReleaseDatesSource(SourceType.BOOKING, latestCalculation.bookingId),
+          latestCalculation.dates.map { d -> ReleaseDate(d.date, d.type) },
+        )
+      }
     )
   }
 

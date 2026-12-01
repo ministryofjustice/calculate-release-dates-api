@@ -100,10 +100,11 @@ class LatestCalculationService(
       notFound = notFound,
       releaseDates = latestCalculations.map { latestCalculation ->
         ReleaseDates(
-        latestCalculation.prisonerId,
-        ReleaseDatesSource(SourceType.BOOKING, latestCalculation.bookingId),
-        latestCalculation.dates.map { d -> ReleaseDate(d.date, d.type) },
-      )}
+          latestCalculation.prisonerId,
+          ReleaseDatesSource(SourceType.BOOKING, latestCalculation.bookingId),
+          latestCalculation.dates.map { d -> ReleaseDate(d.date, d.type) },
+        )
+      }
     )
   }
 
