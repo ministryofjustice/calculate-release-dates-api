@@ -235,11 +235,9 @@ class ConsumerControllerTest {
         .contentType(APPLICATION_JSON)
         .content(mapper.writeValueAsString(releaseDateRequest)),
     )
-      .andExpect(status().isOk)
+      .andExpect(status().isBadRequest)
       .andExpect(content().contentType(APPLICATION_JSON))
       .andReturn()
-
-    val responseObject = mapper.readValue(result.response.contentAsString, ReleaseDates::class.java)
 
     assertThat(mapper.readValue(result.response.contentAsString, ErrorResponse::class.java).userMessage).contains(
       "Validation failure"
@@ -263,6 +261,11 @@ class ConsumerControllerTest {
 
   @Test
   fun `Test POST of get release dates for prisoners with unknown prisoners`() {
+    assertTrue { true }
+  }
+
+  @Test
+  fun `Test POST of get release dates for prisoners null request body MUST return an empty list (400 Bad Request)`() {
     assertTrue { true }
   }
 

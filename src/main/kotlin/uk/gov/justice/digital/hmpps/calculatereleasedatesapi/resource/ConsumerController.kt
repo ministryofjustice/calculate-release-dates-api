@@ -63,7 +63,7 @@ class ConsumerController(
           ReleaseDatesSource(SourceType.BOOKING, latestCalculation.bookingId),
           latestCalculation.dates.map { d -> ReleaseDate(d.date, d.type) },
         )
-      }
+      },
     )
   }
 
