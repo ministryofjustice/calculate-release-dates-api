@@ -26,7 +26,6 @@ import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post
 import org.springframework.test.web.servlet.result.MockMvcResultMatchers.content
 import org.springframework.test.web.servlet.result.MockMvcResultMatchers.status
 import org.springframework.test.web.servlet.setup.MockMvcBuilders
-import org.springframework.web.reactive.function.client.WebClientResponseException
 import uk.gov.justice.digital.hmpps.calculatereleasedatesapi.config.ControllerAdvice
 import uk.gov.justice.digital.hmpps.calculatereleasedatesapi.config.ErrorResponse
 import uk.gov.justice.digital.hmpps.calculatereleasedatesapi.enumerations.ReleaseDateType
@@ -87,8 +86,8 @@ class ConsumerControllerTest {
         releaseDateType,
         "description",
         releaseDate,
-        listOf(ReleaseDateHint(text = ""))
-      )
+        listOf(ReleaseDateHint(text = "")),
+      ),
     )
     val calculatedByUsername = "SYSTEM"
     val calculatedByDisplayName = "SYSTEM"
@@ -109,7 +108,7 @@ class ConsumerControllerTest {
       null,
       calculatedByDisplayName,
       null,
-      calculationType
+      calculationType,
     )
 
     whenever(latestCalculationService.latestCalculationForPrisoner(prisonerNumber)).thenReturn(
@@ -206,8 +205,8 @@ class ConsumerControllerTest {
       null,
       calculatedByDisplayName,
       null,
-      calculationType
-    )
+      calculationType,
+      )
 
     whenever(latestCalculationService.latestCalculationForPrisoner(prisonerNumber)).thenReturn(
       latestCalculation.right(),
@@ -245,6 +244,30 @@ class ConsumerControllerTest {
   }
 
   @Test
+  fun `Test POST of get release dates for prisoners too many prisoners MUST return an empty list (400 Bad Request)`() {
+    val prisonerNumbers = mutableListOf<String>()
+    for (i in 1..1001) {
+      prisonerNumbers.add(i.toString())
+    }
+
+    val releaseDateRequest = ReleaseDatesRequest(prisonerNumbers)
+
+    val result = mvc.perform(
+      post("/person/release-dates")
+        .accept(APPLICATION_JSON)
+        .contentType(APPLICATION_JSON)
+        .content(mapper.writeValueAsString(releaseDateRequest)),
+    )
+      .andExpect(status().isBadRequest)
+      .andExpect(content().contentType(APPLICATION_JSON))
+      .andReturn()
+
+    assertThat(mapper.readValue(result.response.contentAsString, ErrorResponse::class.java).userMessage).contains(
+      "Validation failure"
+    )
+  }
+
+  @Test
   fun `Test POST of get release dates for prisoners with known prisoners MUST return list of prisoners with recorded dates for each prisoner`() {
     assertTrue { true }
   }
@@ -261,16 +284,6 @@ class ConsumerControllerTest {
 
   @Test
   fun `Test POST of get release dates for prisoners with unknown prisoners`() {
-    assertTrue { true }
-  }
-
-  @Test
-  fun `Test POST of get release dates for prisoners null request body MUST return an empty list (400 Bad Request)`() {
-    assertTrue { true }
-  }
-
-  @Test
-  fun `Test POST of get release dates for prisoners too many prisoners MUST return an empty list (400 Bad Request)`() {
     assertTrue { true }
   }
 
