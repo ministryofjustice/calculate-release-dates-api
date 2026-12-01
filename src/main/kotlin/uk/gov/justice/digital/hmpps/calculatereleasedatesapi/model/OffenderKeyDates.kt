@@ -1,5 +1,6 @@
 package uk.gov.justice.digital.hmpps.calculatereleasedatesapi.model
 
+import uk.gov.justice.digital.hmpps.calculatereleasedatesapi.entity.CalculationRequest
 import java.time.LocalDate
 import java.time.LocalDateTime
 
@@ -38,6 +39,13 @@ data class OffenderKeyDates(
   val topupSupervisionExpiryDateOverridden: Boolean = false,
   val paroleEligibilityDateOverridden: Boolean = false,
   val calculatedByUserId: String,
-  val calculatedByFirstName: String,
-  val calculatedByLastName: String,
-)
+) {
+  companion object {
+    fun minimalRequiredToMatchOnTheCalculationReference(calculationRequest: CalculationRequest): OffenderKeyDates = OffenderKeyDates(
+      reasonCode = calculationRequest.reasonForCalculation?.nomisReason ?: "NEW",
+      calculatedAt = calculationRequest.calculatedAt,
+      comment = "Generated from a calculation request with reference: ${calculationRequest.calculationReference}", // this allows it to be linked in the latest calculation service
+      calculatedByUserId = calculationRequest.calculatedByUsername,
+    )
+  }
+}
