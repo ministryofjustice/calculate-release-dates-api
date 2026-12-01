@@ -57,7 +57,8 @@ class ConsumerController(
     val result = latestCalculationService.latestCalculationForPrisoner(prisonerNumber)
     result.fold(
       { problemMessage -> throw NoActiveBookingException(problemMessage) },
-      { latestCalculation -> return ReleaseDates(
+      { latestCalculation ->
+        return ReleaseDates(
         latestCalculation.prisonerId,
         ReleaseDatesSource(SourceType.BOOKING, latestCalculation.bookingId),
         latestCalculation.dates.map { d -> ReleaseDate(d.date, d.type) },
@@ -86,7 +87,7 @@ class ConsumerController(
     @NotNull
     releaseDatesRequest: ReleaseDatesRequest,
   ): ReleaseDatesBulkResponse {
-    log.info("Request received to get release dates for prisoner")
+    log.info("Request received to get release dates for prisoners")
     return latestCalculationService.latestCalculationForPrisoners(releaseDatesRequest.prisonerNumbers.toSet())
   }
 
