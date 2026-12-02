@@ -206,7 +206,7 @@ class ConsumerControllerTest {
       calculatedByDisplayName,
       null,
       calculationType,
-      )
+    )
 
     whenever(latestCalculationService.latestCalculationForPrisoner(prisonerNumber)).thenReturn(
       latestCalculation.right(),
@@ -239,7 +239,7 @@ class ConsumerControllerTest {
       .andReturn()
 
     assertThat(mapper.readValue(result.response.contentAsString, ErrorResponse::class.java).userMessage).contains(
-      "Validation failure"
+      "Validation failure",
     )
   }
 
@@ -263,7 +263,7 @@ class ConsumerControllerTest {
       .andReturn()
 
     assertThat(mapper.readValue(result.response.contentAsString, ErrorResponse::class.java).userMessage).contains(
-      "Validation failure"
+      "Validation failure",
     )
   }
 
@@ -274,7 +274,35 @@ class ConsumerControllerTest {
 
   @Test
   fun `Test POST of get release dates for prisoners with known duplicate prisoners`() {
-    assertTrue { true }
+    val prisonerNumber = "A1234AA"
+    val bookingId: Long = 1
+    val calculationReason = "Initial check"
+    val calculationSource = CalculationSource.CRDS
+    val calculatedByUsername = "SYSTEM"
+    val calculatedByDisplayName = "SYSTEM"
+    val calculationType = "Unknown"
+    val latestCalculation = LatestCalculation(
+      prisonerNumber,
+      bookingId,
+      LocalDateTime.now(),
+      null,
+      null,
+      null,
+      calculationReason,
+      null,
+      null,
+      calculationSource,
+      emptyList(),
+      calculatedByUsername,
+      null,
+      calculatedByDisplayName,
+      null,
+      calculationType,
+    )
+
+    whenever(latestCalculationService.latestCalculationForPrisoner(prisonerNumber)).thenReturn(
+      latestCalculation.right(),
+    )
   }
 
   @Test
