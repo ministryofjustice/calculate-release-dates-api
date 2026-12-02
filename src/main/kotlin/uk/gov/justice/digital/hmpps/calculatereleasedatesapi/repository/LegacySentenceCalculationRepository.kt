@@ -5,7 +5,6 @@ import org.springframework.data.jpa.repository.Modifying
 import org.springframework.data.jpa.repository.Query
 import org.springframework.stereotype.Repository
 import uk.gov.justice.digital.hmpps.calculatereleasedatesapi.entity.LegacySentenceCalculation
-import java.util.Optional
 
 @Repository
 interface LegacySentenceCalculationRepository : JpaRepository<LegacySentenceCalculation, Long> {
@@ -25,9 +24,9 @@ interface LegacySentenceCalculationRepository : JpaRepository<LegacySentenceCalc
   @Modifying
   fun moveBooking(bookingId: Long, fromPrisoner: String, toPrisoner: String)
 
-  fun findFirstByBookingIdOrderByCalculationDateDesc(bookingId: Long): Optional<LegacySentenceCalculation>
+  fun findFirstByBookingIdOrderByCalculationDateDesc(bookingId: Long): LegacySentenceCalculation?
 
   fun findByPrisonerIdAndBookingIdOrderByCalculationDateDesc(prisonerId: String, bookingId: Long): List<LegacySentenceCalculation>
 
-  fun findByCalculationRequestId(calculationRequestId: Long): Optional<LegacySentenceCalculation>
+  fun findByCalculationRequestId(calculationRequestId: Long): LegacySentenceCalculation?
 }
