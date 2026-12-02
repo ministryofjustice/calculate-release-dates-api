@@ -92,7 +92,7 @@ class PrisonServiceTest {
     val bookingId = 123456L
     val entity = LegacySentenceCalculation.fromDto(aMinimalLegacySentenceCalculationDto(), null)
 
-    whenever(legacySentenceCalculationRepository.findFirstByBookingIdOrderByCalculationDateDesc(bookingId)).thenReturn(Optional.of(entity))
+    whenever(legacySentenceCalculationRepository.findFirstByBookingIdOrderByCalculationDateDesc(bookingId)).thenReturn(entity)
 
     val keyDates = getPrisonService(FeatureToggles(useCrdsAsSourceOfDates = true)).getOffenderKeyDates(bookingId)
 
@@ -105,7 +105,7 @@ class PrisonServiceTest {
   fun `should handle no calculations for booking id when getting offender key dates from CRDS db if feature toggle is on`() {
     val bookingId = 123456L
 
-    whenever(legacySentenceCalculationRepository.findFirstByBookingIdOrderByCalculationDateDesc(bookingId)).thenReturn(Optional.empty())
+    whenever(legacySentenceCalculationRepository.findFirstByBookingIdOrderByCalculationDateDesc(bookingId)).thenReturn(null)
 
     val keyDates = getPrisonService(FeatureToggles(useCrdsAsSourceOfDates = true)).getOffenderKeyDates(bookingId)
     assertThat(keyDates).isEqualTo("Booking (123456) not found or has no calculations".left())
