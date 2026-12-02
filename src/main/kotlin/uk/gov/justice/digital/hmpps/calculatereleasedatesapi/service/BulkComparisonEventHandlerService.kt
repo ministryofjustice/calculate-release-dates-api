@@ -9,29 +9,37 @@ import org.springframework.http.HttpStatus
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
 import org.springframework.web.reactive.function.client.WebClientResponseException
+import uk.gov.justice.digital.hmpps.calculatereleasedatesapi.config.FeatureToggles
+import uk.gov.justice.digital.hmpps.calculatereleasedatesapi.entity.CalculationOutcome
 import uk.gov.justice.digital.hmpps.calculatereleasedatesapi.entity.CalculationReason
+import uk.gov.justice.digital.hmpps.calculatereleasedatesapi.entity.CalculationType
 import uk.gov.justice.digital.hmpps.calculatereleasedatesapi.entity.Comparison
 import uk.gov.justice.digital.hmpps.calculatereleasedatesapi.entity.ComparisonPerson
+import uk.gov.justice.digital.hmpps.calculatereleasedatesapi.entity.LegacySentenceCalculation
 import uk.gov.justice.digital.hmpps.calculatereleasedatesapi.enumerations.CalculationStatus
 import uk.gov.justice.digital.hmpps.calculatereleasedatesapi.enumerations.ComparisonStatus
 import uk.gov.justice.digital.hmpps.calculatereleasedatesapi.enumerations.ComparisonType
+import uk.gov.justice.digital.hmpps.calculatereleasedatesapi.enumerations.ReleaseDateType
 import uk.gov.justice.digital.hmpps.calculatereleasedatesapi.model.CalculatedReleaseDates
 import uk.gov.justice.digital.hmpps.calculatereleasedatesapi.model.CalculationUserInputs
 import uk.gov.justice.digital.hmpps.calculatereleasedatesapi.model.Mismatch
 import uk.gov.justice.digital.hmpps.calculatereleasedatesapi.model.MismatchType
 import uk.gov.justice.digital.hmpps.calculatereleasedatesapi.model.external.CalculationSourceData
 import uk.gov.justice.digital.hmpps.calculatereleasedatesapi.model.external.SentenceCalculationType
-import uk.gov.justice.digital.hmpps.calculatereleasedatesapi.model.external.prisonapi.SentenceCalcDates
 import uk.gov.justice.digital.hmpps.calculatereleasedatesapi.repository.CalculationReasonRepository
+import uk.gov.justice.digital.hmpps.calculatereleasedatesapi.repository.CalculationRequestRepository
 import uk.gov.justice.digital.hmpps.calculatereleasedatesapi.repository.ComparisonPersonRepository
 import uk.gov.justice.digital.hmpps.calculatereleasedatesapi.repository.ComparisonRepository
+import uk.gov.justice.digital.hmpps.calculatereleasedatesapi.repository.LegacySentenceCalculationRepository
 import uk.gov.justice.digital.hmpps.calculatereleasedatesapi.service.eligibility.ErsedEligibilityService
 import uk.gov.justice.digital.hmpps.calculatereleasedatesapi.validation.ValidationCode
 import uk.gov.justice.digital.hmpps.calculatereleasedatesapi.validation.ValidationMessage
 import uk.gov.justice.digital.hmpps.calculatereleasedatesapi.validation.ValidationOrder
 import uk.gov.justice.digital.hmpps.calculatereleasedatesapi.validation.ValidationResult
 import uk.gov.justice.digital.hmpps.calculatereleasedatesapi.validation.service.ValidationService
+import java.time.LocalDate
 import kotlin.jvm.optionals.getOrElse
+import kotlin.jvm.optionals.getOrNull
 
 @Service
 class BulkComparisonEventHandlerService(
@@ -45,6 +53,9 @@ class BulkComparisonEventHandlerService(
   private val ersedEligibilityService: ErsedEligibilityService,
   private val validationService: ValidationService,
   private val bookingService: BookingService,
+  private val featureToggles: FeatureToggles,
+  private val calculationRequestRepository: CalculationRequestRepository,
+  private val legacySentenceCalculationRepository: LegacySentenceCalculationRepository,
 ) {
 
   private val bulkCalculationReason: CalculationReason by lazy {
@@ -104,6 +115,7 @@ class BulkComparisonEventHandlerService(
           null,
           "",
           e,
+          null,
         )
         return
       } else {
@@ -122,13 +134,40 @@ class BulkComparisonEventHandlerService(
         null,
         establishmentValue,
         e,
+        null,
       )
       return
     }
 
+    val previouslyCalculatedDates = if (featureToggles.useCrdsAsSourceOfDates) {
+      calculationRequestRepository.findFirstByBookingIdAndCalculationStatusOrderByCalculatedAtDesc(sourceData.prisonerDetails.bookingId, CalculationStatus.CONFIRMED.name).getOrNull()?.let { calculationRequest ->
+        val finalDates = calculationRequest.calculationOutcomes.toBulkComparisonMap()
+        when (calculationRequest.calculationType) {
+          CalculationType.ENTERED_IN_NOMIS -> {
+            val legacySentenceCalculation = legacySentenceCalculationRepository.findByCalculationRequestId(calculationRequest.id()) ?: throw IllegalStateException("Imported calculation (${calculationRequest.id()} without legacy sentence calculation")
+            legacySentenceCalculation.toComparableCalculatedDates()
+          }
+          CalculationType.GENUINE_OVERRIDE -> {
+            val overriddenCalculationRequest = calculationRequestRepository.findById(calculationRequest.overridesCalculationRequestId!!).getOrElse { throw IllegalStateException("Override (${calculationRequest.id()} without overridden calculation") }
+            val finalDates = calculationRequest.calculationOutcomes.toBulkComparisonMap()
+            ComparableCalculatedDates(
+              finalDates,
+              overriddenCalculationRequest.calculationOutcomes.toBulkComparisonMap(),
+              finalDates,
+            )
+          }
+          else -> ComparableCalculatedDates(finalDates, finalDates, finalDates)
+        }
+      }
+    } else {
+      sourceData.prisonerDetails.sentenceDetail?.let { sentenceCalcDates ->
+        ComparableCalculatedDates(sentenceCalcDates.toComparableCalculatedMap(), sentenceCalcDates.toCalculatedMap(), sentenceCalcDates.toOverrideMap())
+      }
+    }
+
     val calculationUserInput = CalculationUserInputs(
       listOf(),
-      hasExistingErsed(sourceData) && isEligibleForErsed(sourceData),
+      hasExistingErsed(previouslyCalculatedDates) && isEligibleForErsed(sourceData),
     )
 
     val validationResult = try {
@@ -167,19 +206,18 @@ class BulkComparisonEventHandlerService(
         sourceData,
         establishmentValue,
         e,
+        previouslyCalculatedDates,
       )
       return
     }
 
     val sdsPlusSentenceAndOffences = sourceData.sentenceAndOffences.filter { it.sdsReleaseArrangements?.isSDSPlus == true }
 
-    val mismatchType =
-      determineMismatchType(validationResult, sourceData.prisonerDetails.sentenceDetail)
+    val mismatchType = determineMismatchType(validationResult, previouslyCalculatedDates)
 
     val mismatch = Mismatch(
       isMatch = mismatchType == MismatchType.NONE,
       isValid = validationResult.messages.isEmpty(),
-      calculableSentenceEnvelope = null,
       calculatedReleaseDates = validationResult.calculatedReleaseDates,
       calculationResult = validationResult.calculationResult,
       type = mismatchType,
@@ -199,9 +237,9 @@ class BulkComparisonEventHandlerService(
         validationMessages = objectMapper.valueToTree(mismatch.messages),
         calculatedByUsername = comparison.calculatedByUsername,
         calculationRequestId = mismatch.calculatedReleaseDates?.calculationRequestId,
-        nomisDates = sourceData.prisonerDetails.sentenceDetail?.let { objectMapper.valueToTree(it.toCalculatedMap()) }
+        nomisDates = previouslyCalculatedDates?.let { objectMapper.valueToTree(it.calculatedDates) }
           ?: objectMapper.createObjectNode(),
-        overrideDates = sourceData.prisonerDetails.sentenceDetail?.let { objectMapper.valueToTree(it.toOverrideMap()) }
+        overrideDates = previouslyCalculatedDates?.let { objectMapper.valueToTree(it.overrideDates) }
           ?: objectMapper.createObjectNode(),
         breakdownByReleaseDateType = mismatch.calculationResult?.let { objectMapper.valueToTree(it.breakdownByReleaseDateType) }
           ?: objectMapper.createObjectNode(),
@@ -213,7 +251,7 @@ class BulkComparisonEventHandlerService(
     )
   }
 
-  private fun hasExistingErsed(sourceData: CalculationSourceData): Boolean = sourceData.prisonerDetails.sentenceDetail?.earlyRemovalSchemeEligibilityDate != null
+  private fun hasExistingErsed(previouslyCalculatedDates: ComparableCalculatedDates?): Boolean = previouslyCalculatedDates?.datesForComparison[ReleaseDateType.ERSED] != null
 
   private fun isEligibleForErsed(sourceData: CalculationSourceData): Boolean = ersedEligibilityService.sentenceIsEligible(sourceData.prisonerDetails.bookingId).isValid
 
@@ -223,6 +261,7 @@ class BulkComparisonEventHandlerService(
     sourceData: CalculationSourceData?,
     establishment: String?,
     lastException: Throwable,
+    previouslyCalculatedDates: ComparableCalculatedDates?,
   ) {
     val trimmedException = lastException.message?.trim()?.take(256) ?: "Exception had no message"
     log.error(
@@ -241,9 +280,9 @@ class BulkComparisonEventHandlerService(
         mismatchType = MismatchType.FATAL_EXCEPTION,
         validationMessages = objectMapper.valueToTree(emptyList<ValidationMessage>()),
         calculatedByUsername = comparison.calculatedByUsername,
-        nomisDates = sourceData?.prisonerDetails?.sentenceDetail?.let { objectMapper.valueToTree(it.toCalculatedMap()) }
+        nomisDates = previouslyCalculatedDates?.let { objectMapper.valueToTree(previouslyCalculatedDates.calculatedDates) }
           ?: objectMapper.createObjectNode(),
-        overrideDates = sourceData?.prisonerDetails?.sentenceDetail?.let { objectMapper.valueToTree(it.toOverrideMap()) }
+        overrideDates = previouslyCalculatedDates?.let { objectMapper.valueToTree(it.overrideDates) }
           ?: objectMapper.createObjectNode(),
         breakdownByReleaseDateType = objectMapper.createObjectNode(),
         isActiveSexOffender = sourceData?.prisonerDetails?.isActiveSexOffender(),
@@ -255,9 +294,9 @@ class BulkComparisonEventHandlerService(
     )
   }
 
-  fun determineMismatchType(
+  private fun determineMismatchType(
     validationResult: ValidationResult,
-    sentenceCalcDates: SentenceCalcDates?,
+    sentenceCalcDates: ComparableCalculatedDates?,
   ): MismatchType {
     if (validationResult.messages.isEmpty()) {
       val datesMatch =
@@ -276,12 +315,14 @@ class BulkComparisonEventHandlerService(
 
   private fun doDatesMatch(
     calculatedReleaseDates: CalculatedReleaseDates?,
-    sentenceCalcDates: SentenceCalcDates?,
+    previouslyCalculatedDates: ComparableCalculatedDates?,
   ): Boolean {
     if (calculatedReleaseDates != null && calculatedReleaseDates.dates.isNotEmpty()) {
-      val calculatedSentenceCalcDates = calculatedReleaseDates.toSentenceCalcDates()
-      if (sentenceCalcDates != null) {
-        return calculatedSentenceCalcDates.isSameComparableCalculatedDates(sentenceCalcDates)
+      val calculatedSentenceCalcDates = calculatedReleaseDates.toSentenceCalcDates().let {
+        ComparableCalculatedDates(it.toComparableCalculatedMap(), it.toCalculatedMap(), it.toOverrideMap())
+      }
+      if (previouslyCalculatedDates != null) {
+        return calculatedSentenceCalcDates.datesForComparison.filter { it.key in TYPES_TO_COMPARE } == previouslyCalculatedDates.datesForComparison.filter { it.key in TYPES_TO_COMPARE }
       }
     }
     return true
@@ -302,5 +343,45 @@ class BulkComparisonEventHandlerService(
 
   companion object {
     val log: Logger = LoggerFactory.getLogger(this::class.java)
+
+    private fun List<CalculationOutcome>.toBulkComparisonMap(): Map<ReleaseDateType, LocalDate?> = mapOf(
+      ReleaseDateType.SED to (this.find { it.calculationDateType == ReleaseDateType.SLED.name }?.outcomeDate ?: this.find { it.calculationDateType == ReleaseDateType.SED.name }?.outcomeDate),
+      ReleaseDateType.ARD to this.find { it.calculationDateType == ReleaseDateType.ARD.name }?.outcomeDate,
+      ReleaseDateType.CRD to this.find { it.calculationDateType == ReleaseDateType.CRD.name }?.outcomeDate,
+      ReleaseDateType.NPD to this.find { it.calculationDateType == ReleaseDateType.NPD.name }?.outcomeDate,
+      ReleaseDateType.PRRD to this.find { it.calculationDateType == ReleaseDateType.PRRD.name }?.outcomeDate,
+      ReleaseDateType.LED to (this.find { it.calculationDateType == ReleaseDateType.SLED.name }?.outcomeDate ?: this.find { it.calculationDateType == ReleaseDateType.LED.name }?.outcomeDate),
+      ReleaseDateType.HDCED to this.find { it.calculationDateType == ReleaseDateType.HDCED.name }?.outcomeDate,
+      ReleaseDateType.PED to this.find { it.calculationDateType == ReleaseDateType.PED.name }?.outcomeDate,
+      ReleaseDateType.ETD to this.find { it.calculationDateType == ReleaseDateType.ETD.name }?.outcomeDate,
+      ReleaseDateType.MTD to this.find { it.calculationDateType == ReleaseDateType.MTD.name }?.outcomeDate,
+      ReleaseDateType.LTD to this.find { it.calculationDateType == ReleaseDateType.LTD.name }?.outcomeDate,
+      ReleaseDateType.TUSED to this.find { it.calculationDateType == ReleaseDateType.TUSED.name }?.outcomeDate,
+      ReleaseDateType.DPRRD to this.find { it.calculationDateType == ReleaseDateType.DPRRD.name }?.outcomeDate,
+      ReleaseDateType.ERSED to this.find { it.calculationDateType == ReleaseDateType.ERSED.name }?.outcomeDate,
+    )
+
+    private fun LegacySentenceCalculation.toComparableCalculatedDates(): ComparableCalculatedDates = ComparableCalculatedDates(
+      this.toComparableCalculatedMap(),
+      this.toCalculatedMap(),
+      this.toOverrideMap(),
+    )
+    private val TYPES_TO_COMPARE = setOf(
+      ReleaseDateType.SED,
+      ReleaseDateType.ARD,
+      ReleaseDateType.CRD,
+      ReleaseDateType.NPD,
+      ReleaseDateType.PRRD,
+      ReleaseDateType.LED,
+      ReleaseDateType.HDCED,
+      ReleaseDateType.PED,
+      ReleaseDateType.ETD,
+      ReleaseDateType.MTD,
+      ReleaseDateType.LTD,
+      ReleaseDateType.DPRRD,
+      ReleaseDateType.ERSED,
+    )
   }
+
+  private data class ComparableCalculatedDates(val datesForComparison: Map<ReleaseDateType, LocalDate?>, val calculatedDates: Map<ReleaseDateType, LocalDate?>, val overrideDates: Map<ReleaseDateType, LocalDate?>)
 }
