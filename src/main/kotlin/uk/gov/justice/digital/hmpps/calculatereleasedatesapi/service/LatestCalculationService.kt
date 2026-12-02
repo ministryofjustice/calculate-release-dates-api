@@ -194,7 +194,7 @@ class LatestCalculationService(
             reasonFurtherDetail = null,
             genuineOverrideReasonDescription = null,
             calculatedByDisplayName = formatUsersName(metaData.usersDetails, nomisCalc.calculatedByUserId),
-            establishmentCalculatedAtDescription = nomisCalc.agencyDescription,
+            establishmentCalculatedAtDescription = null,
           )
         }
       }
