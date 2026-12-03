@@ -1,10 +1,10 @@
 package uk.gov.justice.digital.hmpps.calculatereleasedatesapi.service
 
 import io.hypersistence.utils.hibernate.type.json.internal.JacksonUtil
-import jakarta.transaction.Transactional
 import org.slf4j.LoggerFactory
 import org.springframework.boot.info.BuildProperties
 import org.springframework.stereotype.Service
+import org.springframework.transaction.annotation.Transactional
 import uk.gov.justice.digital.hmpps.calculatereleasedatesapi.entity.CalculationOutcome
 import uk.gov.justice.digital.hmpps.calculatereleasedatesapi.entity.CalculationRequest
 import uk.gov.justice.digital.hmpps.calculatereleasedatesapi.entity.CalculationType
@@ -48,12 +48,18 @@ class LegacySentenceCalculationService(
   }
 
   @Transactional
-  fun syncNew(legacySentenceCalculation: LegacySentenceCalculationDto): LegacySentenceCalculationToCrdsMappingResult = linkAndSave(legacySentenceCalculation, canCreateNew = false)
+  fun syncNew(legacySentenceCalculation: LegacySentenceCalculationDto): LegacySentenceCalculationToCrdsMappingResult {
+    val currentLatest = legacySentenceCalculationRepository.findFirstByPrisonerIdOrderByCalculationDateDesc(legacySentenceCalculation.prisonerId)
+    val noCurrentLatestOrLatestIsOlderThanTheNewOne = currentLatest == null || currentLatest.calculationDate.isBefore(legacySentenceCalculation.calculationDate)
+    return linkAndSave(legacySentenceCalculation, canCreateNew = noCurrentLatestOrLatestIsOlderThanTheNewOne)
+  }
 
   @Transactional
   fun syncUpdated(legacySentenceCalculation: LegacySentenceCalculationDto): LegacySentenceCalculationToCrdsMappingResult {
     legacySentenceCalculationRepository.deleteById(legacySentenceCalculation.nomisCalculationId)
-    return linkAndSave(legacySentenceCalculation, canCreateNew = false)
+    val currentLatest = legacySentenceCalculationRepository.findFirstByPrisonerIdOrderByCalculationDateDesc(legacySentenceCalculation.prisonerId)
+    val noCurrentLatestOrLatestIsOlderThanTheReinsertedOne = currentLatest == null || currentLatest.calculationDate.isBefore(legacySentenceCalculation.calculationDate)
+    return linkAndSave(legacySentenceCalculation, canCreateNew = noCurrentLatestOrLatestIsOlderThanTheReinsertedOne)
   }
 
   @Transactional
@@ -61,8 +67,16 @@ class LegacySentenceCalculationService(
     legacySentenceCalculationRepository.deleteById(nomisCalculationId)
   }
 
-  @Transactional
+  @Transactional(readOnly = true)
   fun getAllForPrisoner(prisonerId: String): List<LegacySentenceCalculationDto> = legacySentenceCalculationRepository.getByPrisonerId(prisonerId).map { it.toDto() }
+
+  @Transactional
+  fun ensureLatestCalcIsInCrds(prisonerId: String) {
+    val currentLatest = legacySentenceCalculationRepository.findFirstByPrisonerIdOrderByCalculationDateDesc(prisonerId)
+    if (currentLatest != null && currentLatest.calculationRequestId == null) {
+      syncUpdated(currentLatest.toDto())
+    }
+  }
 
   private fun linkAndSave(legacySentenceCalculation: LegacySentenceCalculationDto, canCreateNew: Boolean): LegacySentenceCalculationToCrdsMappingResult {
     var maybeAnExistingCalculationRequest = findCalculationRequestFromNomisComment(legacySentenceCalculation)

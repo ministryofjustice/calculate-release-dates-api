@@ -114,8 +114,9 @@ class PrisonerMergeAndBookingMoveIntTest(private val mockPrisonService: MockPris
     migrateAPrisoner(
       LegacySentenceCalculationMigrationRequest(
         listOf(
-          aMinimalLegacySentenceCalculationDto().copy(nomisCalculationId = 199, prisonerId = PRISONER_ONE_ID, bookingId = PRISONER_ONE_OLD_BOOKING_ID, commentText = "CRDS calc: ${confirmedPrisonerOneOldBookingId.calculationReference}"),
-          aMinimalLegacySentenceCalculationDto().copy(nomisCalculationId = 200, prisonerId = PRISONER_ONE_ID, bookingId = BOOKING_ID_TO_MOVE, commentText = "CRDS calc: ${confirmedPrisonerOneNewBookingId.calculationReference}"),
+          aMinimalLegacySentenceCalculationDto().copy(nomisCalculationId = 198, prisonerId = PRISONER_ONE_ID, bookingId = PRISONER_ONE_OLD_BOOKING_ID, commentText = "CRDS calc: ${confirmedPrisonerOneOldBookingId.calculationReference}", calculationDate = LocalDateTime.now().minusDays(3)),
+          aMinimalLegacySentenceCalculationDto().copy(nomisCalculationId = 199, prisonerId = PRISONER_ONE_ID, bookingId = PRISONER_ONE_OLD_BOOKING_ID, commentText = "Not a CRDS calc that will become the latest post move", calculationDate = LocalDateTime.now().minusDays(2)),
+          aMinimalLegacySentenceCalculationDto().copy(nomisCalculationId = 200, prisonerId = PRISONER_ONE_ID, bookingId = BOOKING_ID_TO_MOVE, commentText = "CRDS calc: ${confirmedPrisonerOneNewBookingId.calculationReference}", calculationDate = LocalDateTime.now()),
         ),
       ),
       PRISONER_ONE_ID,
@@ -177,8 +178,10 @@ class PrisonerMergeAndBookingMoveIntTest(private val mockPrisonService: MockPris
     }
     // legacy sentences for prisoner one should only contain the original booking id and for prisoner two should have both
     legacySentenceCalculationRepository.getByPrisonerId(PRISONER_ONE_ID).let { legacyCalcs ->
-      assertThat(legacyCalcs).hasSize(1)
-      assertThat(legacyCalcs.first().calculationRequestId).isEqualTo(confirmedPrisonerOneOldBookingId.calculationRequestId)
+      assertThat(legacyCalcs).hasSize(2)
+      assertThat(legacyCalcs.find { it.nomisCalculationId == 198L }!!.calculationRequestId).isEqualTo(confirmedPrisonerOneOldBookingId.calculationRequestId)
+      // should create the latest now that the booking has moved.
+      assertThat(legacyCalcs.find { it.nomisCalculationId == 199L }?.calculationRequestId).isNotNull
     }
     legacySentenceCalculationRepository.getByPrisonerId(PRISONER_TWO_ID).let { legacyCalcs ->
       assertThat(legacyCalcs).hasSize(2)
