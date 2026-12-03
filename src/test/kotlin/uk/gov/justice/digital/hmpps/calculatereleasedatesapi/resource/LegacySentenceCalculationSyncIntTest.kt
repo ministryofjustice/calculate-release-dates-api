@@ -7,6 +7,7 @@ import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.http.MediaType.APPLICATION_JSON
 import org.springframework.test.context.jdbc.Sql
 import org.springframework.test.web.reactive.server.expectBody
+import uk.gov.justice.digital.hmpps.calculatereleasedatesapi.entity.CalculationType
 import uk.gov.justice.digital.hmpps.calculatereleasedatesapi.entity.LegacySentenceCalculationTest.Companion.aMinimalLegacySentenceCalculationDto
 import uk.gov.justice.digital.hmpps.calculatereleasedatesapi.enumerations.ReleaseDateType
 import uk.gov.justice.digital.hmpps.calculatereleasedatesapi.integration.IntegrationTestBase
@@ -20,6 +21,8 @@ import uk.gov.justice.digital.hmpps.calculatereleasedatesapi.model.migration.Leg
 import uk.gov.justice.digital.hmpps.calculatereleasedatesapi.repository.ApprovedDatesSubmissionRepository
 import uk.gov.justice.digital.hmpps.calculatereleasedatesapi.repository.CalculationRequestRepository
 import uk.gov.justice.digital.hmpps.calculatereleasedatesapi.repository.LegacySentenceCalculationRepository
+import java.time.LocalDateTime
+import kotlin.jvm.optionals.getOrNull
 
 @Sql(scripts = ["classpath:/test_data/reset-base-data.sql", "classpath:/test_data/load-base-data.sql"])
 class LegacySentenceCalculationSyncIntTest(private val mockPrisonService: MockPrisonService) : IntegrationTestBase() {
@@ -44,15 +47,24 @@ class LegacySentenceCalculationSyncIntTest(private val mockPrisonService: MockPr
   }
 
   @Test
-  fun `Can create a NOMIS only calc via sync`() {
-    val aNomisCalc = aMinimalLegacySentenceCalculationDto().copy(prisonerId = PRISONER_ID)
+  fun `Can create a NOMIS only calc via sync and create a new CRDS calc if it's the latest`() {
+    val aNomisCalc = aMinimalLegacySentenceCalculationDto().copy(prisonerId = PRISONER_ID, nomisCalculationId = 59, calculationDate = LocalDateTime.now().minusDays(1))
 
     val response = syncANewLegacyCalc(aNomisCalc)
 
-    assertThat(response).isEqualTo(LegacySentenceCalculationToCrdsMappingResult(aNomisCalc.nomisCalculationId, null))
+    assertThat(response.nomisCalculationId).isEqualTo(aNomisCalc.nomisCalculationId)
+    assertThat(response.crdsCalculationId).isNotNull
+    assertThat(calculationRequestRepository.findById(response.crdsCalculationId!!).getOrNull()?.calculationType).isEqualTo(CalculationType.ENTERED_IN_NOMIS)
+    assertThat(legacySentenceCalculationRepository.getByPrisonerId(PRISONER_ID)).hasSize(1)
 
-    val legacySentenceCalculation = legacySentenceCalculationRepository.getByPrisonerId(PRISONER_ID)
-    assertThat(legacySentenceCalculation).hasSize(1)
+    val anotherNomisCalc = aMinimalLegacySentenceCalculationDto().copy(prisonerId = PRISONER_ID, nomisCalculationId = 100, calculationDate = LocalDateTime.now())
+
+    val theSecondResponse = syncANewLegacyCalc(anotherNomisCalc)
+
+    assertThat(theSecondResponse.nomisCalculationId).isEqualTo(anotherNomisCalc.nomisCalculationId)
+    assertThat(theSecondResponse.crdsCalculationId).isNotNull
+    assertThat(calculationRequestRepository.findById(theSecondResponse.crdsCalculationId!!).getOrNull()?.calculationType).isEqualTo(CalculationType.ENTERED_IN_NOMIS)
+    assertThat(legacySentenceCalculationRepository.getByPrisonerId(PRISONER_ID)).hasSize(2)
   }
 
   @Test
@@ -76,10 +88,10 @@ class LegacySentenceCalculationSyncIntTest(private val mockPrisonService: MockPr
     val aNomisCalc = aMinimalLegacySentenceCalculationDto().copy(prisonerId = PRISONER_ID, commentText = "Original comment")
 
     val response = syncANewLegacyCalc(aNomisCalc)
-    assertThat(response).isEqualTo(LegacySentenceCalculationToCrdsMappingResult(aNomisCalc.nomisCalculationId, null))
+    assertThat(response.nomisCalculationId).isEqualTo(aNomisCalc.nomisCalculationId)
 
     val updatedResponse = syncAnUpdatedLegacyCalc(aNomisCalc.copy(commentText = "Updated comment"))
-    assertThat(updatedResponse).isEqualTo(LegacySentenceCalculationToCrdsMappingResult(aNomisCalc.nomisCalculationId, null))
+    assertThat(updatedResponse.nomisCalculationId).isEqualTo(aNomisCalc.nomisCalculationId)
 
     val legacySentenceCalculation = legacySentenceCalculationRepository.getByPrisonerId(PRISONER_ID)
     assertThat(legacySentenceCalculation).hasSize(1)
@@ -111,7 +123,7 @@ class LegacySentenceCalculationSyncIntTest(private val mockPrisonService: MockPr
     val aNomisCalc = aMinimalLegacySentenceCalculationDto().copy(prisonerId = PRISONER_ID)
 
     val response = syncANewLegacyCalc(aNomisCalc)
-    assertThat(response).isEqualTo(LegacySentenceCalculationToCrdsMappingResult(aNomisCalc.nomisCalculationId, null))
+    assertThat(response.nomisCalculationId).isEqualTo(aNomisCalc.nomisCalculationId)
 
     syncADeletedLegacyCalc(aNomisCalc.nomisCalculationId)
 

@@ -1,0 +1,69 @@
+{
+  "booking": {
+    "offender": {
+      "reference": "ABC123",
+      "dateOfBirth": "1990-01-01",
+      "isActiveSexOffender": true
+    },
+    "sentences": [
+      {
+        "recall": {
+          "recallType": "STANDARD_RECALL",
+          "revocationDate": "2025-10-14",
+          "returnToCustodyDate": "2025-10-14"
+        },
+        "offence": {
+          "committedAt": "2024-09-10"
+        },
+        "duration": {
+          "durationElements": {
+            "MONTHS": 27
+          }
+        },
+        "sentencedAt": "2024-09-10",
+        "releaseArrangements": {
+          "isSDSPlus": false,
+          "isSection250": false,
+          "sdsEarlyReleaseExclusions": [],
+          "isSDSPlusEligibleSentenceTypeLengthAndOffence": false
+        }
+      },
+      {
+        "offence": {
+          "committedAt": "2026-01-27"
+        },
+        "duration": {
+          "durationElements": {
+            "MONTHS": 29
+          }
+        },
+        "sentencedAt": "2026-01-27",
+        "releaseArrangements": {
+          "isSDSPlus": false,
+          "isSection250": false,
+          "sdsEarlyReleaseExclusions": [],
+          "isSDSPlusEligibleSentenceTypeLengthAndOffence": false
+        }
+      }
+    ],
+    "adjustments": {
+      "UNLAWFULLY_AT_LARGE": [
+        {
+          "appliesToSentencesFrom": "2026-10-14",
+          "numberOfDays": 10,
+          "fromDate": "2026-10-14",
+          "toDate": "2026-10-23",
+          "additionalInfo": {
+            "type": "UAL",
+            "reason": "RECALL"
+          }
+        }
+      ]
+    }
+  },
+  "userInputs": {
+    "useOffenceIndicators": true
+  },
+  "params": "sds-progression-model-october",
+  "featureToggles": {}
+}

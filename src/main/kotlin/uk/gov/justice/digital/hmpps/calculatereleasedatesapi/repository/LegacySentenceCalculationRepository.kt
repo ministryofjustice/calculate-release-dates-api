@@ -26,6 +26,8 @@ interface LegacySentenceCalculationRepository : JpaRepository<LegacySentenceCalc
 
   fun findFirstByBookingIdOrderByCalculationDateDesc(bookingId: Long): LegacySentenceCalculation?
 
+  fun findFirstByPrisonerIdOrderByCalculationDateDesc(prisonerId: String): LegacySentenceCalculation?
+
   fun findByPrisonerIdAndBookingIdOrderByCalculationDateDesc(prisonerId: String, bookingId: Long): List<LegacySentenceCalculation>
 
   fun findByCalculationRequestId(calculationRequestId: Long): LegacySentenceCalculation?

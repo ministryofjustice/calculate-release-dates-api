@@ -18,6 +18,7 @@ import org.springframework.boot.info.BuildProperties
 import uk.gov.justice.digital.hmpps.calculatereleasedatesapi.entity.CalculationOutcome
 import uk.gov.justice.digital.hmpps.calculatereleasedatesapi.entity.CalculationReason
 import uk.gov.justice.digital.hmpps.calculatereleasedatesapi.entity.CalculationRequest
+import uk.gov.justice.digital.hmpps.calculatereleasedatesapi.entity.CalculationType
 import uk.gov.justice.digital.hmpps.calculatereleasedatesapi.entity.LegacyCalculationReason
 import uk.gov.justice.digital.hmpps.calculatereleasedatesapi.entity.LegacySentenceCalculation
 import uk.gov.justice.digital.hmpps.calculatereleasedatesapi.entity.LegacySentenceCalculationTest.Companion.aFullyCompletedLegacySentenceCalculationDto
@@ -339,6 +340,122 @@ class LegacySentenceCalculationServiceTest {
 
     verify(legacySentenceCalculationRepository).saveAndFlush(expectedMinimalEntity)
     verify(calculationOutcomeRepository).saveAndFlush(CalculationOutcome(null, 100000L, expectedDate, expectedDateType.name))
+  }
+
+  @Test
+  fun `can sync new if it would be the only calc so creates a new ENTERED_IN_NOMIS calc`() {
+    val aMinimalRequest = aMinimalLegacySentenceCalculationDto().copy(sedCalculatedDate = LocalDate.now(), calculationReasonCode = "blurg")
+    val calculationReferenceInNewCalc = UUID.randomUUID()
+
+    whenever(legacySentenceCalculationRepository.saveAndFlush(any<LegacySentenceCalculation>())).thenAnswer { invocation ->
+      invocation.getArgument<LegacySentenceCalculation>(0)
+    }
+    whenever(calculationRequestRepository.saveAndFlush(any<CalculationRequest>())).thenAnswer { invocation -> invocation.getArgument<CalculationRequest>(0).copy(id = 100000, calculationReference = calculationReferenceInNewCalc) }
+    whenever(calculationOutcomeRepository.saveAndFlush(any<CalculationOutcome>())).thenAnswer { invocation -> invocation.getArgument<CalculationOutcome>(0) }
+
+    val response = service.syncNew(aMinimalRequest)
+
+    assertThat(response).isEqualTo(LegacySentenceCalculationToCrdsMappingResult(1, 100000))
+    verify(calculationOutcomeRepository).saveAndFlush(any())
+    verify(calculationRequestRepository).saveAndFlush(any())
+  }
+
+  @Test
+  fun `can sync new if it would be the latest calc so creates a new ENTERED_IN_NOMIS calc`() {
+    val aMinimalRequest = aMinimalLegacySentenceCalculationDto().copy(sedCalculatedDate = LocalDate.now(), calculationReasonCode = "blurg", calculationDate = LocalDateTime.now())
+    val aPreviousRequest = aMinimalLegacySentenceCalculationDto().copy(nomisCalculationId = 2, sedCalculatedDate = LocalDate.now(), calculationReasonCode = "blurg", calculationDate = LocalDateTime.now().minusDays(2))
+    val calculationReferenceInNewCalc = UUID.randomUUID()
+
+    whenever(legacySentenceCalculationRepository.findFirstByPrisonerIdOrderByCalculationDateDesc(any())).thenReturn(LegacySentenceCalculation.fromDto(aPreviousRequest, CalculationRequest(id = 99999, calculationType = CalculationType.ENTERED_IN_NOMIS)))
+    whenever(legacySentenceCalculationRepository.saveAndFlush(any<LegacySentenceCalculation>())).thenAnswer { invocation ->
+      invocation.getArgument<LegacySentenceCalculation>(0)
+    }
+    whenever(calculationRequestRepository.saveAndFlush(any<CalculationRequest>())).thenAnswer { invocation -> invocation.getArgument<CalculationRequest>(0).copy(id = 100000, calculationReference = calculationReferenceInNewCalc) }
+    whenever(calculationOutcomeRepository.saveAndFlush(any<CalculationOutcome>())).thenAnswer { invocation -> invocation.getArgument<CalculationOutcome>(0) }
+
+    val response = service.syncNew(aMinimalRequest)
+
+    assertThat(response).isEqualTo(LegacySentenceCalculationToCrdsMappingResult(1, 100000))
+    verify(calculationOutcomeRepository).saveAndFlush(any())
+    verify(calculationRequestRepository).saveAndFlush(any())
+  }
+
+  @Test
+  fun `can sync new if it would not be the latest calc so does not creates a new ENTERED_IN_NOMIS calc`() {
+    val aMinimalRequest = aMinimalLegacySentenceCalculationDto().copy(sedCalculatedDate = LocalDate.now(), calculationReasonCode = "blurg", calculationDate = LocalDateTime.now().minusDays(10))
+    val aPreviousRequest = aMinimalLegacySentenceCalculationDto().copy(nomisCalculationId = 2, sedCalculatedDate = LocalDate.now(), calculationReasonCode = "blurg", calculationDate = LocalDateTime.now().minusDays(2))
+    val calculationReferenceInNewCalc = UUID.randomUUID()
+
+    whenever(legacySentenceCalculationRepository.findFirstByPrisonerIdOrderByCalculationDateDesc(any())).thenReturn(LegacySentenceCalculation.fromDto(aPreviousRequest, CalculationRequest(id = 99999, calculationType = CalculationType.ENTERED_IN_NOMIS)))
+    whenever(legacySentenceCalculationRepository.saveAndFlush(any<LegacySentenceCalculation>())).thenAnswer { invocation ->
+      invocation.getArgument<LegacySentenceCalculation>(0)
+    }
+    whenever(calculationRequestRepository.saveAndFlush(any<CalculationRequest>())).thenAnswer { invocation -> invocation.getArgument<CalculationRequest>(0).copy(id = 100000, calculationReference = calculationReferenceInNewCalc) }
+    whenever(calculationOutcomeRepository.saveAndFlush(any<CalculationOutcome>())).thenAnswer { invocation -> invocation.getArgument<CalculationOutcome>(0) }
+
+    val response = service.syncNew(aMinimalRequest)
+
+    assertThat(response).isEqualTo(LegacySentenceCalculationToCrdsMappingResult(1, null))
+    verify(calculationOutcomeRepository, never()).saveAndFlush(any())
+    verify(calculationRequestRepository, never()).saveAndFlush(any())
+  }
+
+  @Test
+  fun `can sync update if it would be the only calc so creates a new ENTERED_IN_NOMIS calc`() {
+    val aMinimalRequest = aMinimalLegacySentenceCalculationDto().copy(sedCalculatedDate = LocalDate.now(), calculationReasonCode = "blurg")
+    val calculationReferenceInNewCalc = UUID.randomUUID()
+
+    whenever(legacySentenceCalculationRepository.saveAndFlush(any<LegacySentenceCalculation>())).thenAnswer { invocation ->
+      invocation.getArgument<LegacySentenceCalculation>(0)
+    }
+    whenever(calculationRequestRepository.saveAndFlush(any<CalculationRequest>())).thenAnswer { invocation -> invocation.getArgument<CalculationRequest>(0).copy(id = 100000, calculationReference = calculationReferenceInNewCalc) }
+    whenever(calculationOutcomeRepository.saveAndFlush(any<CalculationOutcome>())).thenAnswer { invocation -> invocation.getArgument<CalculationOutcome>(0) }
+
+    val response = service.syncUpdated(aMinimalRequest)
+
+    assertThat(response).isEqualTo(LegacySentenceCalculationToCrdsMappingResult(1, 100000))
+    verify(calculationOutcomeRepository).saveAndFlush(any())
+    verify(calculationRequestRepository).saveAndFlush(any())
+  }
+
+  @Test
+  fun `can sync updated if it would be the latest calc so creates a new ENTERED_IN_NOMIS calc`() {
+    val aMinimalRequest = aMinimalLegacySentenceCalculationDto().copy(sedCalculatedDate = LocalDate.now(), calculationReasonCode = "blurg", calculationDate = LocalDateTime.now())
+    val aPreviousRequest = aMinimalLegacySentenceCalculationDto().copy(nomisCalculationId = 2, sedCalculatedDate = LocalDate.now(), calculationReasonCode = "blurg", calculationDate = LocalDateTime.now().minusDays(2))
+    val calculationReferenceInNewCalc = UUID.randomUUID()
+
+    whenever(legacySentenceCalculationRepository.findFirstByPrisonerIdOrderByCalculationDateDesc(any())).thenReturn(LegacySentenceCalculation.fromDto(aPreviousRequest, CalculationRequest(id = 99999, calculationType = CalculationType.ENTERED_IN_NOMIS)))
+    whenever(legacySentenceCalculationRepository.saveAndFlush(any<LegacySentenceCalculation>())).thenAnswer { invocation ->
+      invocation.getArgument<LegacySentenceCalculation>(0)
+    }
+    whenever(calculationRequestRepository.saveAndFlush(any<CalculationRequest>())).thenAnswer { invocation -> invocation.getArgument<CalculationRequest>(0).copy(id = 100000, calculationReference = calculationReferenceInNewCalc) }
+    whenever(calculationOutcomeRepository.saveAndFlush(any<CalculationOutcome>())).thenAnswer { invocation -> invocation.getArgument<CalculationOutcome>(0) }
+
+    val response = service.syncUpdated(aMinimalRequest)
+
+    assertThat(response).isEqualTo(LegacySentenceCalculationToCrdsMappingResult(1, 100000))
+    verify(calculationOutcomeRepository).saveAndFlush(any())
+    verify(calculationRequestRepository).saveAndFlush(any())
+  }
+
+  @Test
+  fun `can sync updated if it would not be the latest calc so does not creates a new ENTERED_IN_NOMIS calc`() {
+    val aMinimalRequest = aMinimalLegacySentenceCalculationDto().copy(sedCalculatedDate = LocalDate.now(), calculationReasonCode = "blurg", calculationDate = LocalDateTime.now().minusDays(10))
+    val aPreviousRequest = aMinimalLegacySentenceCalculationDto().copy(nomisCalculationId = 2, sedCalculatedDate = LocalDate.now(), calculationReasonCode = "blurg", calculationDate = LocalDateTime.now().minusDays(2))
+    val calculationReferenceInNewCalc = UUID.randomUUID()
+
+    whenever(legacySentenceCalculationRepository.findFirstByPrisonerIdOrderByCalculationDateDesc(any())).thenReturn(LegacySentenceCalculation.fromDto(aPreviousRequest, CalculationRequest(id = 99999, calculationType = CalculationType.ENTERED_IN_NOMIS)))
+    whenever(legacySentenceCalculationRepository.saveAndFlush(any<LegacySentenceCalculation>())).thenAnswer { invocation ->
+      invocation.getArgument<LegacySentenceCalculation>(0)
+    }
+    whenever(calculationRequestRepository.saveAndFlush(any<CalculationRequest>())).thenAnswer { invocation -> invocation.getArgument<CalculationRequest>(0).copy(id = 100000, calculationReference = calculationReferenceInNewCalc) }
+    whenever(calculationOutcomeRepository.saveAndFlush(any<CalculationOutcome>())).thenAnswer { invocation -> invocation.getArgument<CalculationOutcome>(0) }
+
+    val response = service.syncUpdated(aMinimalRequest)
+
+    assertThat(response).isEqualTo(LegacySentenceCalculationToCrdsMappingResult(1, null))
+    verify(calculationOutcomeRepository, never()).saveAndFlush(any())
+    verify(calculationRequestRepository, never()).saveAndFlush(any())
   }
 
   companion object {
