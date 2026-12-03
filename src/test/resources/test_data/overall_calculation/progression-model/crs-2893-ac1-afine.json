@@ -1,0 +1,72 @@
+{
+  "booking": {
+    "offender": {
+      "reference": "ABC123",
+      "dateOfBirth": "1990-01-01",
+      "isActiveSexOffender": true
+    },
+    "sentences": [
+      {
+        "offence": {
+          "committedAt": "2025-10-03"
+        },
+        "duration": {
+          "durationElements": {
+            "MONTHS": 20
+          }
+        },
+        "sentencedAt": "2025-10-03",
+        "identifier": "d211f333-aa1a-3e25-ac8d-0459c1f98868",
+        "releaseArrangements": {
+          "isSDSPlus": false,
+          "isSection250": false,
+          "sdsEarlyReleaseExclusions": [
+            "SEXUAL"
+          ],
+          "isSDSPlusEligibleSentenceTypeLengthAndOffence": false
+        }
+      },
+      {
+        "offence": {
+          "committedAt": "2025-10-03"
+        },
+        "duration": {
+          "durationElements": {
+            "MONTHS": 10
+          }
+        },
+        "sentencedAt": "2025-10-03",
+        "consecutiveSentenceUUIDs": [
+          "d211f333-aa1a-3e25-ac8d-0459c1f98868"
+        ],
+        "releaseArrangements": {
+          "isSDSPlus": false,
+          "isSection250": false,
+          "sdsEarlyReleaseExclusions": [
+            "SEXUAL"
+          ],
+          "isSDSPlusEligibleSentenceTypeLengthAndOffence": false
+        }
+      },
+      {
+        "type": "AFineSentence",
+        "offence": {
+          "committedAt": "2026-09-21"
+        },
+        "duration": {
+          "durationElements": {
+            "WEEKS": 24
+          }
+        },
+        "sentencedAt": "2026-09-21",
+        "fineAmount": 1000
+      }
+    ],
+    "adjustments": {}
+  },
+  "userInputs": {
+    "useOffenceIndicators": true
+  },
+  "params": "sds-progression-model-october",
+  "featureToggles": {}
+}

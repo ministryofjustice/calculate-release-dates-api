@@ -1,0 +1,61 @@
+{
+  "booking": {
+    "offender": {
+      "reference": "ABC123",
+      "dateOfBirth": "1990-01-01",
+      "isActiveSexOffender": true
+    },
+    "sentences": [
+      {
+        "type": "ExtendedDeterminateSentence",
+        "offence": {
+          "committedAt": "2023-10-30"
+        },
+        "custodialDuration": {
+          "durationElements": {
+            "MONTHS": 102
+          }
+        },
+        "extensionDuration": {
+          "durationElements": {
+            "MONTHS": 36
+          }
+        },
+        "automaticRelease": false,
+        "sentencedAt": "2023-10-30"
+      },
+      {
+        "offence": {
+          "committedAt": "2026-09-21"
+        },
+        "duration": {
+          "durationElements": {
+            "YEARS": 7
+          }
+        },
+        "sentencedAt": "2026-09-21",
+        "releaseArrangements": {
+          "isSDSPlus": false,
+          "isSection250": false,
+          "sdsEarlyReleaseExclusions": [],
+          "isSDSPlusEligibleSentenceTypeLengthAndOffence": false
+        }
+      }
+    ],
+    "adjustments": {
+      "REMAND": [
+        {
+          "appliesToSentencesFrom": "2023-10-30",
+          "numberOfDays": 186,
+          "fromDate": "2023-04-27",
+          "toDate": "2023-10-29"
+        }
+      ]
+    }
+  },
+  "userInputs": {
+    "useOffenceIndicators": true
+  },
+  "params": "sds-progression-model-october",
+  "featureToggles": {}
+}

@@ -16,12 +16,20 @@ import uk.gov.justice.digital.hmpps.calculatereleasedatesapi.enumerations.Adjust
 import uk.gov.justice.digital.hmpps.calculatereleasedatesapi.enumerations.AdjustmentType.RESTORATION_OF_ADDITIONAL_DAYS_AWARDED
 import uk.gov.justice.digital.hmpps.calculatereleasedatesapi.enumerations.AdjustmentType.TAGGED_BAIL
 import uk.gov.justice.digital.hmpps.calculatereleasedatesapi.enumerations.AdjustmentType.UNLAWFULLY_AT_LARGE
+import uk.gov.justice.digital.hmpps.calculatereleasedatesapi.enumerations.ReleaseDateType
+import uk.gov.justice.digital.hmpps.calculatereleasedatesapi.enumerations.ReleaseDateType.ARD
+import uk.gov.justice.digital.hmpps.calculatereleasedatesapi.enumerations.ReleaseDateType.CRD
+import uk.gov.justice.digital.hmpps.calculatereleasedatesapi.enumerations.ReleaseDateType.ERSED
+import uk.gov.justice.digital.hmpps.calculatereleasedatesapi.enumerations.ReleaseDateType.MTD
+import uk.gov.justice.digital.hmpps.calculatereleasedatesapi.enumerations.ReleaseDateType.PED
+import uk.gov.justice.digital.hmpps.calculatereleasedatesapi.enumerations.ReleaseDateType.PRRD
 import uk.gov.justice.digital.hmpps.calculatereleasedatesapi.enumerations.TrancheName
 import uk.gov.justice.digital.hmpps.calculatereleasedatesapi.model.AbstractSentence
 import uk.gov.justice.digital.hmpps.calculatereleasedatesapi.model.Adjustments
 import uk.gov.justice.digital.hmpps.calculatereleasedatesapi.model.CalculableSentence
 import uk.gov.justice.digital.hmpps.calculatereleasedatesapi.model.CalculationOptions
 import uk.gov.justice.digital.hmpps.calculatereleasedatesapi.model.CalculationOutput
+import uk.gov.justice.digital.hmpps.calculatereleasedatesapi.model.CalculationResult
 import uk.gov.justice.digital.hmpps.calculatereleasedatesapi.model.ERSLegislation
 import uk.gov.justice.digital.hmpps.calculatereleasedatesapi.model.ExternalMovement
 import uk.gov.justice.digital.hmpps.calculatereleasedatesapi.model.Offender
@@ -173,8 +181,15 @@ class BookingTimelineService(
         )
 
       val allSentences = releasedSentenceGroups.flatMap { it.sentences }
-      if (applicableSdsLegislations.hasTrancheSet(LegislationName.SDS_PROGRESSION_MODEL) && SnapshotName.BEFORE_PROGRESSION_MODEL_TRANCHE in snapshots) {
-        val preLegislationCalculation = PreLegislationCalculation(snapshots[SnapshotName.BEFORE_PROGRESSION_MODEL_TRANCHE]!!.result, applicableSdsLegislations.getApplicableLegislation(LegislationName.SDS_PROGRESSION_MODEL)!!)
+      // Whilst the timeline is walked, a copy of the release dates is saved on the day the Progression Model tranche starts.
+      // Load that saved copy only when there is Progression Model tranche date
+      val beforeProgressionCalc = if (applicableSdsLegislations.hasTrancheSet(LegislationName.SDS_PROGRESSION_MODEL) && SnapshotName.BEFORE_PROGRESSION_MODEL_TRANCHE in snapshots) {
+        snapshots[SnapshotName.BEFORE_PROGRESSION_MODEL_TRANCHE]!!.result
+      } else {
+        null
+      }
+      if (beforeProgressionCalc != null) {
+        val preLegislationCalculation = PreLegislationCalculation(beforeProgressionCalc, applicableSdsLegislations.getApplicableLegislation(LegislationName.SDS_PROGRESSION_MODEL)!!)
         latestCalculation = sdsProgressionModelFinalDatesService.applyFinalDates(latestCalculation, preLegislationCalculation)
       } else if (applicableSdsLegislations.hasTrancheSet(LegislationName.SDS_40) && SnapshotName.BEFORE_SDS40_TRANCHE in snapshots) {
         val preLegislationCalculation = PreLegislationCalculation(snapshots[SnapshotName.BEFORE_SDS40_TRANCHE]!!.result, applicableSdsLegislations.getApplicableLegislation(LegislationName.SDS_40)!!)
@@ -191,11 +206,49 @@ class BookingTimelineService(
           sdsEarlyReleaseTranche = sds40TrancheName,
           sdsEarlyReleaseAllocatedTranche = sds40TrancheName,
           affectedBySds40 = onlyTheBreakdownsForFinalReleaseDates.values.any { it.affectedBySdsLegislation?.sds40 == true },
-          affectedByProgressionModel = onlyTheBreakdownsForFinalReleaseDates.values.any { it.affectedBySdsLegislation?.progressionModel == true },
+          affectedByProgressionModel = affectedByProgressionModel(
+            directlyAffected = onlyTheBreakdownsForFinalReleaseDates.values.any { it.affectedBySdsLegislation?.progressionModel == true },
+            beforeProgressionCalc = beforeProgressionCalc,
+            finalCalc = latestCalculation,
+            progressionModelTrancheDate = applicableSdsLegislations.getApplicableLegislation(LegislationName.SDS_PROGRESSION_MODEL)?.earliestApplicableDate,
+            sentencedAtDates = allSentences.flatMap { it.sentenceParts() }.map { it.sentencedAt },
+            adjustments = originalAdjustments,
+          ),
         ),
       )
     }
   }
+
+  fun affectedByProgressionModel(
+    directlyAffected: Boolean,
+    beforeProgressionCalc: CalculationResult?,
+    finalCalc: CalculationResult,
+    progressionModelTrancheDate: LocalDate?,
+    sentencedAtDates: List<LocalDate>,
+    adjustments: Adjustments,
+  ): Boolean? {
+    if (directlyAffected) return true
+    if (beforeProgressionCalc == null || progressionModelTrancheDate == null) return false
+    if (!releaseOutcomeChanged(beforeProgressionCalc, finalCalc)) return false // AC1 and AC2
+    if (sentencedAtDates.any { it.isAfter(progressionModelTrancheDate) }) return null // AC3.1
+    if (hasAdjustmentsAfterCalc(progressionModelTrancheDate, adjustments)) return null // AC3
+
+    return true
+  }
+
+  private fun releaseOutcomeChanged(before: CalculationResult, finalCalc: CalculationResult): Boolean = effectiveRelease(before) != effectiveRelease(finalCalc) ||
+    setOf(CRD, ARD, PED, ERSED).any { before.dates[it] != finalCalc.dates[it] }
+
+  private fun effectiveRelease(result: CalculationResult): Map.Entry<ReleaseDateType, LocalDate>? = result.dates
+    .filterKeys { it in setOf(CRD, ARD, PRRD, MTD) } // AC1
+    .maxByOrNull { it.value }
+
+  private fun hasAdjustmentsAfterCalc(trancheDate: LocalDate, adjustments: Adjustments): Boolean = setOf(
+    ADDITIONAL_DAYS_AWARDED,
+    RESTORATION_OF_ADDITIONAL_DAYS_AWARDED,
+    UNLAWFULLY_AT_LARGE,
+  ).flatMap { adjustments.getOrEmptyList(it) }
+    .any { it.appliesToSentencesFrom.isAfter(trancheDate) || it.fromDate?.isAfter(trancheDate) == true }
 
   private fun calculateLatestCustodialRelease(timelineTrackingData: TimelineTrackingData) {
     with(timelineTrackingData) {

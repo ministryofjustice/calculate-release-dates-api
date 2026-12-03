@@ -1,0 +1,12 @@
+{
+  "dates": {
+    "SLED": "2028-05-02",
+    "CRD": "2027-01-01",
+    "MTD": "2027-01-05",
+    "ETD": "2026-12-05",
+    "LTD": "2027-02-05",
+    "ESED": "2028-05-02"
+  },
+  "effectiveSentenceLength": "P2Y",
+  "affectedByProgressionModel": true
+}

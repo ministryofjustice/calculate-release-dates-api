@@ -1,0 +1,10 @@
+{
+  "dates": {
+    "SLED": "2034-10-25",
+    "CRD": "2031-10-26",
+    "PED": "2028-12-25",
+    "ESED": "2035-04-29"
+  },
+  "effectiveSentenceLength": "P11Y6M",
+  "affectedByProgressionModel": true
+}
