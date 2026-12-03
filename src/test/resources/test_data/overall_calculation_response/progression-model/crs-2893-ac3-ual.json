@@ -1,0 +1,9 @@
+{
+  "dates": {
+    "SLED": "2028-07-06",
+    "PRRD": "2026-12-19",
+    "ESED": "2028-06-26"
+  },
+  "effectiveSentenceLength": "P3Y9M17D",
+  "affectedByProgressionModel": null
+}
