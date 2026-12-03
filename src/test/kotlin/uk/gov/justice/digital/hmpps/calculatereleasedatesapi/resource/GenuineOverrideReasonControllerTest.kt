@@ -50,6 +50,7 @@ class GenuineOverrideReasonControllerTest {
             "RELEASE_DATE_ON_WEEKEND_OR_HOLIDAY",
             "CROSS_BORDER_SECTION_RELEASE_DATE",
             "AGGRAVATING_FACTOR_OFFENCE",
+            "LICENCE_NOT_CREATED_PRIOR_TO_CALCULATED_RELEASE_DAY",
             "OTHER",
           ),
         ),
