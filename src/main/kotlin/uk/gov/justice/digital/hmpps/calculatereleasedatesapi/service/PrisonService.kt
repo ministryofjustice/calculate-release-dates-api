@@ -3,11 +3,11 @@ package uk.gov.justice.digital.hmpps.calculatereleasedatesapi.service
 import arrow.core.Either
 import arrow.core.left
 import arrow.core.right
-import jakarta.transaction.Transactional
 import org.slf4j.Logger
 import org.slf4j.LoggerFactory
 import org.springframework.core.codec.DecodingException
 import org.springframework.stereotype.Service
+import org.springframework.transaction.annotation.Transactional
 import uk.gov.justice.digital.hmpps.calculatereleasedatesapi.config.FeatureToggles
 import uk.gov.justice.digital.hmpps.calculatereleasedatesapi.exceptions.NoValidReturnToCustodyDateException
 import uk.gov.justice.digital.hmpps.calculatereleasedatesapi.model.NomisCalculationReason
@@ -122,16 +122,16 @@ class PrisonService(
 
   fun getAgenciesByType(type: String) = prisonApiClient.getAgenciesByType(type)
 
-  @Transactional
+  @Transactional(readOnly = true)
   fun getOffenderKeyDates(bookingId: Long): Either<String, OffenderKeyDates> {
     if (featureToggles.useCrdsAsSourceOfDates) {
-      val latestByBookingId = legacySentenceCalculationRepository.findFirstByBookingIdOrderByCalculationDateDesc(bookingId).getOrNull()
+      val latestByBookingId = legacySentenceCalculationRepository.findFirstByBookingIdOrderByCalculationDateDesc(bookingId)
       return latestByBookingId?.toOffenderKeyDates()?.right() ?: "Booking ($bookingId) not found or has no calculations".left()
     }
     return prisonApiClient.getOffenderKeyDates(bookingId)
   }
 
-  @Transactional
+  @Transactional(readOnly = true)
   fun getNOMISOffenderKeyDates(offenderSentCalcId: Long): Either<String, OffenderKeyDates> {
     if (featureToggles.useCrdsAsSourceOfDates) {
       val legacySentenceCalculation = legacySentenceCalculationRepository.findById(offenderSentCalcId).getOrNull()
@@ -140,7 +140,7 @@ class PrisonService(
     return prisonApiClient.getNOMISOffenderKeyDates(offenderSentCalcId)
   }
 
-  @Transactional
+  @Transactional(readOnly = true)
   fun getNOMISCalcReasons(): List<NomisCalculationReason> {
     if (featureToggles.useCrdsAsSourceOfDates) {
       return legacyCalculationReasonRepository.findAll().map { NomisCalculationReason(it.code, it.description) }
