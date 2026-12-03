@@ -18,6 +18,7 @@ class PrisonerEventService(
   private val calculationRequestRepository: CalculationRequestRepository,
   private val approvedDatesSubmissionRepository: ApprovedDatesSubmissionRepository,
   private val legacySentenceCalculationRepository: LegacySentenceCalculationRepository,
+  private val legacySentenceCalculationService: LegacySentenceCalculationService,
   private val eventService: EventService,
 ) {
 
@@ -44,6 +45,8 @@ class PrisonerEventService(
       legacySentenceCalculationRepository.moveBooking(bookingId = event.additionalInformation.bookingId.toLong(), fromPrisoner = event.additionalInformation.movedFromNomsNumber, toPrisoner = event.additionalInformation.movedToNomsNumber)
       eventService.publishReleaseDatesChangedEvent(event.additionalInformation.movedFromNomsNumber)
       eventService.publishReleaseDatesChangedEvent(event.additionalInformation.movedToNomsNumber)
+      // we may have moved the latest calculation for the prisoner so ensure the new latest legacy sentence calc has a matching CRDS calc
+      legacySentenceCalculationService.ensureLatestCalcIsInCrds(event.additionalInformation.movedFromNomsNumber)
     } else {
       LOGGER.info("Ignoring booking move event for booking ${event.additionalInformation.bookingId} from ${event.additionalInformation.movedFromNomsNumber} to ${event.additionalInformation.movedToNomsNumber} as the feature toggle is off.")
     }
