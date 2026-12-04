@@ -7,6 +7,7 @@ import org.springframework.http.HttpStatus
 import org.springframework.http.ResponseEntity
 import org.springframework.security.access.AccessDeniedException
 import org.springframework.security.access.AuthorizationServiceException
+import org.springframework.web.bind.MethodArgumentNotValidException
 import org.springframework.web.bind.annotation.ExceptionHandler
 import org.springframework.web.bind.annotation.RestControllerAdvice
 import org.springframework.web.client.RestClientException
@@ -91,8 +92,8 @@ class ControllerAdvice {
       )
   }
 
-  @ExceptionHandler(ValidationException::class)
-  fun handleValidationException(e: ValidationException): ResponseEntity<ErrorResponse> {
+  @ExceptionHandler(value = [ValidationException::class, MethodArgumentNotValidException::class])
+  fun handleValidationException(e: Exception): ResponseEntity<ErrorResponse> {
     log.info("Validation exception: ${e.message}", e)
     return ResponseEntity
       .status(HttpStatus.BAD_REQUEST)
