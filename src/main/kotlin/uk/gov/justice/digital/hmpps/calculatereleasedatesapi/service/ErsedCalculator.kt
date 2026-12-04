@@ -11,7 +11,9 @@ import uk.gov.justice.digital.hmpps.calculatereleasedatesapi.model.AffectedBySds
 import uk.gov.justice.digital.hmpps.calculatereleasedatesapi.model.AppliedAdjustments
 import uk.gov.justice.digital.hmpps.calculatereleasedatesapi.model.CalculableSentence
 import uk.gov.justice.digital.hmpps.calculatereleasedatesapi.model.ConsecutiveSentence
+import uk.gov.justice.digital.hmpps.calculatereleasedatesapi.model.ERSCriteria
 import uk.gov.justice.digital.hmpps.calculatereleasedatesapi.model.ERSLegislation
+import uk.gov.justice.digital.hmpps.calculatereleasedatesapi.model.ERSSelectionStrategy
 import uk.gov.justice.digital.hmpps.calculatereleasedatesapi.model.ExtendedDeterminateSentence
 import uk.gov.justice.digital.hmpps.calculatereleasedatesapi.model.ReleaseDateCalculationBreakdown
 import uk.gov.justice.digital.hmpps.calculatereleasedatesapi.model.SentenceCalculation
@@ -51,11 +53,7 @@ class ErsedCalculator(
     val sentenceDate = sentence.sentencedAt
     val awarded = AppliedAdjustments.forErsed(sentence).awarded
     val isExcludedFromErsZero = isExcludedFromErsZero(currentSentenceGroup)
-    val priorErsedSnapshot = sentenceCalculation.ersedSnapshotPriorToLatestSentenceBeingImposedConsecutively
-    return if (!isExcludedFromErsZero && isConsecutiveSentenceWithSentencesBeforeAndAfterErsZeroCommencement(sentence) && priorErsedSnapshot != null && priorErsedSnapshot.breakdown.releaseDate.isBefore(ersedConfiguration.ersZeroCommencementDate)) {
-      // if it's not excluded and it's a spanning consec sentence and the previous incarnation of the ERSED was before commencement then we keep it
-      priorErsedSnapshot.breakdown
-    } else if (ers50Or30.breakdown.releaseDate.isBefore(ersedConfiguration.ersZeroCommencementDate)) {
+    return if (ers50Or30.breakdown.releaseDate.isBefore(ersedConfiguration.ersZeroCommencementDate)) {
       // if we're before ERS0 while including ADAs then we can use the ERS30 as-is
       ers50Or30.breakdown
     } else if (isExcludedFromErsZero) {
@@ -68,7 +66,7 @@ class ErsedCalculator(
           rules = setOf(CalculationRule.ERSED_ADJUSTED_FOR_REMAINING_ADAS_POST_ERS_ZERO),
           appliedAdjustments = AppliedAdjustments(0),
           affectedBySdsLegislation = AffectedBySdsLegislation.from(sentenceCalculation.sentence),
-          applicableErsLegislation = ers50Or30.breakdown.applicableErsLegislation,
+          ersCriteria = ers50Or30.breakdown.ersCriteria,
         )
       } else {
         // but if we're only partially after ERS0 because of ADAs we adjust to the commencement date retaining the original legislation used
@@ -79,7 +77,7 @@ class ErsedCalculator(
           rules = setOf(CalculationRule.ERSED_ADJUSTED_FOR_REMAINING_ADAS_POST_ERS_ZERO),
           appliedAdjustments = AppliedAdjustments(0),
           affectedBySdsLegislation = AffectedBySdsLegislation.from(sentenceCalculation.sentence),
-          applicableErsLegislation = ers50Or30.breakdown.applicableErsLegislation,
+          ersCriteria = ers50Or30.breakdown.ersCriteria,
         )
       }
     } else if (sentenceDate.isAfter(ersedConfiguration.ersZeroCommencementDate)) {
@@ -90,7 +88,10 @@ class ErsedCalculator(
         rules = setOf(CalculationRule.ERSED_ERS_ZERO),
         appliedAdjustments = AppliedAdjustments(0),
         affectedBySdsLegislation = AffectedBySdsLegislation.from(sentenceCalculation.sentence),
-        applicableErsLegislation = ERSLegislation.ERS_ZERO,
+        ersCriteria = ERSCriteria(
+          applicableLegislation = ERSLegislation.ERS_ZERO,
+          selectionStrategy = ERSSelectionStrategy.EARLIEST,
+        ),
       )
     } else {
       ReleaseDateCalculationBreakdown(
@@ -100,7 +101,11 @@ class ErsedCalculator(
         rules = setOf(CalculationRule.ERSED_ADJUSTED_TO_ERS_ZERO_COMMENCEMENT),
         appliedAdjustments = AppliedAdjustments(0),
         affectedBySdsLegislation = AffectedBySdsLegislation.from(sentenceCalculation.sentence),
-        applicableErsLegislation = ERSLegislation.ERS_ZERO,
+        ersCriteria = ERSCriteria(
+          applicableLegislation = ERSLegislation.ERS_ZERO,
+          // we still need to use the latest date if defaulted to ERS0 commencement to prevent the ERSED being made earlier than commencement if there is a concurrent sentence producing an ERS30
+          selectionStrategy = ERSSelectionStrategy.LATEST,
+        ),
       )
     }
   }
@@ -141,20 +146,9 @@ class ErsedCalculator(
       ),
     )
 
-    val priorErsedSnapshot = sentenceCalculation.ersedSnapshotPriorToLatestSentenceBeingImposedConsecutively
     return if (ers50Result != null && ers50Result.adjustedDateExcludingAwarded.isBefore(ImportantDates.ERS30_COMMENCEMENT_DATE)) {
       ers50Result
-    } else if (isConsideredPostErs30CommencementSentence) {
-      if (
-        priorErsedSnapshot != null &&
-        priorErsedSnapshot.breakdown.releaseDate.minusDays(priorErsedSnapshot.awardedDuringCustodyAtSnapshot).isAfter(ers30Result.adjustedDateExcludingAwarded) &&
-        priorErsedSnapshot.breakdown.releaseDate.isBefore(priorErsedSnapshot.snapshotDate)
-      ) {
-        Result(priorErsedSnapshot.breakdown, priorErsedSnapshot.breakdown.releaseDate.minusDays(priorErsedSnapshot.breakdown.appliedAdjustments?.awarded ?: 0))
-      } else {
-        ers30Result
-      }
-    } else if (ers30Result.adjustedDateExcludingAwarded.isAfterOrEqualTo(ImportantDates.ERS30_COMMENCEMENT_DATE)) {
+    } else if (isConsideredPostErs30CommencementSentence || ers30Result.adjustedDateExcludingAwarded.isAfterOrEqualTo(ImportantDates.ERS30_COMMENCEMENT_DATE)) {
       ers30Result
     } else {
       val daysAwarded = sentenceCalculation.adjustments.awardedDuringCustodyPriorToErsZero -
@@ -168,7 +162,10 @@ class ErsedCalculator(
           rules = setOf(CalculationRule.ERSED_ADJUSTED_TO_ERS30_COMMENCEMENT),
           appliedAdjustments = AppliedAdjustments.forErsed(sentenceCalculation.sentence),
           affectedBySdsLegislation = AffectedBySdsLegislation.from(sentenceCalculation.sentence),
-          applicableErsLegislation = ERSLegislation.ERS30,
+          ersCriteria = ERSCriteria(
+            applicableLegislation = ERSLegislation.ERS30,
+            selectionStrategy = ERSSelectionStrategy.LATEST,
+          ),
         ),
         ImportantDates.ERS30_COMMENCEMENT_DATE,
       )
@@ -187,8 +184,6 @@ class ErsedCalculator(
   )
 
   private fun isConsecutiveSentenceWithSentencesBeforeAndAfterErs30Commencement(sentence: CalculableSentence): Boolean = (sentence is ConsecutiveSentence) && sentence.hasSentencesBeforeAndAfter(ImportantDates.ERS30_COMMENCEMENT_DATE)
-
-  private fun isConsecutiveSentenceWithSentencesBeforeAndAfterErsZeroCommencement(sentence: CalculableSentence): Boolean = (sentence is ConsecutiveSentence) && sentence.hasSentencesBeforeAndAfter(ersedConfiguration.ersZeroCommencementDate)
 
   private fun isSentencedOnOrAfterErs30Commencement(sentence: CalculableSentence): Boolean = sentence.sentencedAt.isAfterOrEqualTo(ImportantDates.ERS30_COMMENCEMENT_DATE)
 
@@ -227,7 +222,10 @@ class ErsedCalculator(
           rules = setOf(CalculationRule.ERSED_BEFORE_SENTENCE_DATE),
           appliedAdjustments = AppliedAdjustments.forErsed(params.sentence),
           affectedBySdsLegislation = AffectedBySdsLegislation.from(params.sentenceCalculation.sentence),
-          applicableErsLegislation = params.applicableLegislation,
+          ersCriteria = ERSCriteria(
+            applicableLegislation = params.applicableLegislation,
+            selectionStrategy = ERSSelectionStrategy.LATEST, // ERS30 and ERS50 should always use the latest
+          ),
         ),
         params.sentence.sentencedAt.plusDays(params.sentenceCalculation.adjustments.ualDuringCustody),
       )
@@ -257,7 +255,10 @@ class ErsedCalculator(
       ),
       appliedAdjustments = AppliedAdjustments.forErsed(params.sentence),
       affectedBySdsLegislation = AffectedBySdsLegislation.from(params.sentenceCalculation.sentence),
-      applicableErsLegislation = params.applicableLegislation,
+      ersCriteria = ERSCriteria(
+        applicableLegislation = params.applicableLegislation,
+        selectionStrategy = ERSSelectionStrategy.LATEST,
+      ),
     )
 
     val daysUntilRelease =
@@ -277,7 +278,10 @@ class ErsedCalculator(
       adjustedDays = ChronoUnit.DAYS.between(unadjustedMinimumErsed, minimumEffectiveErsed),
       appliedAdjustments = AppliedAdjustments.forErsed(params.sentence),
       affectedBySdsLegislation = AffectedBySdsLegislation.from(params.sentenceCalculation.sentence),
-      applicableErsLegislation = params.applicableLegislation,
+      ersCriteria = ERSCriteria(
+        applicableLegislation = params.applicableLegislation,
+        selectionStrategy = ERSSelectionStrategy.LATEST,
+      ),
     )
 
     return if (minimumEffectiveErsed.isAfter(maxEffectiveErsed)) {

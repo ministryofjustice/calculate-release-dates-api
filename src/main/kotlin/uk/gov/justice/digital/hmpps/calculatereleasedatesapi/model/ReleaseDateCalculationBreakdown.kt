@@ -30,6 +30,6 @@ data class ReleaseDateCalculationBreakdown(
   @Schema(description = "Any legislation that impacted the release date")
   val affectedBySdsLegislation: AffectedBySdsLegislation? = null,
   @JsonIgnore
-  @Schema(description = "The applicable ERS legislation if this is an ERSED")
-  val applicableErsLegislation: ERSLegislation? = null,
+  @Schema(description = "If this is an ERS date then what criteria where used to generate it")
+  val ersCriteria: ERSCriteria? = null,
 )
