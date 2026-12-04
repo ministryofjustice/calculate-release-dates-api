@@ -1,0 +1,68 @@
+{
+  "booking": {
+    "offender": {
+      "reference": "ABC123",
+      "dateOfBirth": "1990-01-01"
+    },
+    "sentences": [
+      {
+        "offence": {
+          "committedAt": "2026-08-05",
+          "offenceCode": "CJ88116"
+        },
+        "duration": {
+          "durationElements": {
+            "WEEKS": 16
+          }
+        },
+        "sentencedAt": "2026-12-02",
+        "identifier": "2ce796fb-1c42-3c18-8aa8-fff174ff6ed2",
+        "releaseArrangements": {
+          "isSDSPlus": false,
+          "isSDSPlusEligibleSentenceTypeLengthAndOffence": false,
+          "sdsEarlyReleaseExclusions": [],
+          "isSection250": false
+        }
+      },
+      {
+        "offence": {
+          "committedAt": "2026-08-06",
+          "offenceCode": "MD71210"
+        },
+        "duration": {
+          "durationElements": {
+            "WEEKS": 1
+          }
+        },
+        "sentencedAt": "2026-12-02",
+        "identifier": "3b28c19f-ed90-3d47-81ee-0f065c6ea778",
+        "releaseArrangements": {
+          "isSDSPlus": false,
+          "isSDSPlusEligibleSentenceTypeLengthAndOffence": false,
+          "sdsEarlyReleaseExclusions": [],
+          "isSection250": false
+        }
+      }
+    ],
+    "adjustments": {
+      "REMAND": [
+        {
+          "appliesToSentencesFrom": "2026-12-02",
+          "numberOfDays": 38,
+          "fromDate": "2026-08-07",
+          "toDate": "2026-09-13",
+          "additionalInfo": {
+            "type": "NONE"
+          }
+        }
+      ]
+    }
+  },
+  "userInputs": {
+    "useOffenceIndicators": true
+  },
+  "params": "sds-progression-model-october",
+  "featureToggles": {
+    "adultHdcSuspended": true
+  }
+}
