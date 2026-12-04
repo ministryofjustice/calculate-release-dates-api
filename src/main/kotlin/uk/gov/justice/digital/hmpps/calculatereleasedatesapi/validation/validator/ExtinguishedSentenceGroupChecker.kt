@@ -37,7 +37,9 @@ class ExtinguishedSentenceGroupChecker(
     val determinateSentences = sentenceGroup.sentences.filter { !it.isRecall() }
     if (determinateSentences.isNotEmpty()) {
       val earliestSentenceDate = determinateSentences.minOf { it.sentencedAt }
-      val latestReleaseDateSentence = extractionService.mostRecentSentences(determinateSentences) { it.releaseDateDefaultedByCommencement() }.first()
+      val latestReleaseDateSentence = extractionService
+        .mostRecentSentences(determinateSentences) { it.releaseDateDefaultedByCommencement() }
+        .maxBy { it.sentenceCalculation.adjustedUncappedDeterminateReleaseDate }
       val uncappedCrd = latestReleaseDateSentence.sentenceCalculation.adjustedUncappedDeterminateReleaseDate
       if (earliestSentenceDate.minusDays(1).isAfter(uncappedCrd)) {
         val hasRemand = latestReleaseDateSentence.sentenceCalculation.adjustments.remand != 0L
