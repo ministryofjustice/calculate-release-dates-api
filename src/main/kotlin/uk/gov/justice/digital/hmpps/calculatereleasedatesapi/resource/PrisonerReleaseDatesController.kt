@@ -25,7 +25,7 @@ class PrisonerReleaseDatesController(
   @PreAuthorize("hasAnyRole('CALCULATE_RELEASE_DATES__RELEASE_DATES__RO')")
   @Operation(
     summary = "Get release dates for a prisoner",
-    description = "Read only lookup of the individual release dates on the prisoners latest booking. SLEDs are not returned.",
+    description = "Read only lookup of the individual release dates on the prisoners latest booking.",
   )
   @ApiResponses(
     value = [

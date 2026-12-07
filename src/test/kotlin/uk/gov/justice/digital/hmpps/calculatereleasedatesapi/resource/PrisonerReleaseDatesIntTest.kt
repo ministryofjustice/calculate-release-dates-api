@@ -54,12 +54,43 @@ class PrisonerReleaseDatesIntTest(private val mockPrisonService: MockPrisonServi
     )
   }
 
+  @Test
+  fun `returns an empty date list when the latest booking has no calculation`() {
+    mockPrisonService.stubPrisoner(prisonerWithNoCalculation)
+    mockPrisonService.stubKeyDatesNotFound(NO_CALCULATION_BOOKING_ID)
+
+    val releaseDates = webTestClient.get()
+      .uri("/person/$PRISONER_WITH_NO_CALCULATION/release-dates")
+      .accept(MediaType.APPLICATION_JSON)
+      .headers(setAuthorisation(roles = listOf("CALCULATE_RELEASE_DATES__RELEASE_DATES__RO")))
+      .exchange()
+      .expectStatus().isOk
+      .expectHeader().contentType(MediaType.APPLICATION_JSON)
+      .expectBody<PrisonerReleaseDates>()
+      .returnResult().responseBody!!
+
+    assertThat(releaseDates).isEqualTo(
+      PrisonerReleaseDates(
+        prisonerNumber = PRISONER_WITH_NO_CALCULATION,
+        source = ReleaseDatesSource(ReleaseDatesSourceType.BOOKING, NO_CALCULATION_BOOKING_ID),
+        dates = emptyList(),
+      ),
+    )
+  }
+
   companion object {
     private const val PRISONER_NUMBER = "A1234BC"
     private const val BOOKING_ID = 1234567L
+    private const val PRISONER_WITH_NO_CALCULATION = "B2345CD"
+    private const val NO_CALCULATION_BOOKING_ID = 7654321L
     private val prisonerDetails = PrisonerDetails(
       bookingId = BOOKING_ID,
       offenderNo = PRISONER_NUMBER,
+      dateOfBirth = LocalDate.of(1980, 1, 1),
+    )
+    private val prisonerWithNoCalculation = PrisonerDetails(
+      bookingId = NO_CALCULATION_BOOKING_ID,
+      offenderNo = PRISONER_WITH_NO_CALCULATION,
       dateOfBirth = LocalDate.of(1980, 1, 1),
     )
   }

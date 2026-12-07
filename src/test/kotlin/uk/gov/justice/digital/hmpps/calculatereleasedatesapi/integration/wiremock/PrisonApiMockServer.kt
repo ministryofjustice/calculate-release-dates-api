@@ -203,6 +203,17 @@ class MockPrisonService(
     )
   }
 
+  fun stubKeyDatesNotFound(bookingId: Long) {
+    withStub(
+      get("/api/offender-dates/$bookingId")
+        .willReturn(
+          aResponse()
+            .withHeader("Content-Type", "application/json")
+            .withStatus(404),
+        ),
+    )
+  }
+
   fun stubHistoricCalculations(prisonerId: String, calcs: List<SentenceCalculationSummary>) {
     withStub(
       get("/api/offender-dates/calculations/$prisonerId")
