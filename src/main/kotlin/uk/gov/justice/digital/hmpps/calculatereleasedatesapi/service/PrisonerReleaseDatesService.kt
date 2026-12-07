@@ -20,6 +20,7 @@ class PrisonerReleaseDatesService(
   fun getReleaseDates(prisonerNumber: String): PrisonerReleaseDates {
     val bookingId = latestBookingId(prisonerNumber)
     val keyDates = prisonService.getOffenderKeyDates(bookingId).getOrElse { message ->
+      // latestBookingId has already loaded this booking and ensured the booking exists, so this 404 message means it has no calculation.
       if (message == "Booking ($bookingId) not found or has no calculations") {
         return releaseDates(prisonerNumber, bookingId, emptyList())
       }
