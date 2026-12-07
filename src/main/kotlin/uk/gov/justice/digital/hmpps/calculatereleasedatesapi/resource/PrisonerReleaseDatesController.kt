@@ -30,7 +30,6 @@ class PrisonerReleaseDatesController(
   @ApiResponses(
     value = [
       ApiResponse(responseCode = "200", description = "Release dates for the latest booking. A known prisoner with no recorded dates is returned with an empty dates list."),
-      ApiResponse(responseCode = "400", description = "Malformed prisoner number"),
       ApiResponse(responseCode = "401", description = "Unauthorised, requires a valid Oauth2 token"),
       ApiResponse(responseCode = "403", description = "Forbidden, requires role CALCULATE_RELEASE_DATES__RELEASE_DATES__RO"),
       ApiResponse(responseCode = "404", description = "Prisoner not known"),
