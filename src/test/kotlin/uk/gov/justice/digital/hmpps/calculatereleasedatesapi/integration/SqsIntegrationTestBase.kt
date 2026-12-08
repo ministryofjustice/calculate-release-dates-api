@@ -3,6 +3,7 @@
 package uk.gov.justice.digital.hmpps.calculatereleasedatesapi.integration
 
 import org.assertj.core.api.Assertions.assertThat
+import org.awaitility.kotlin.atMost
 import org.awaitility.kotlin.await
 import org.awaitility.kotlin.matches
 import org.awaitility.kotlin.untilAsserted
@@ -22,6 +23,7 @@ import uk.gov.justice.hmpps.sqs.countMessagesOnQueue
 import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
 import java.util.UUID
+import kotlin.time.Duration.Companion.seconds
 
 @SpringBootTest(webEnvironment = RANDOM_PORT, properties = ["crds.listeners.process=SQS", "crds.listeners.concurrency=5"])
 @ActiveProfiles("sqs-test")
@@ -59,7 +61,7 @@ class SqsIntegrationTestBase : IntegrationTestBase() {
   }
 
   fun waitForAllCalculationEventsToBePublished(vararg expectedPrisonerIds: String) {
-    await untilAsserted {
+    await.atMost(30.seconds) untilAsserted {
       assertThat(testCrdsDomainEventListener.getReceivedEvents()).containsExactlyInAnyOrder(*expectedPrisonerIds)
     }
   }
