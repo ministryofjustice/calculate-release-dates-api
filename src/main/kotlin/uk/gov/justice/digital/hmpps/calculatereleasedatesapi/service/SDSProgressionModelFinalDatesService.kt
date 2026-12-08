@@ -7,6 +7,7 @@ import uk.gov.justice.digital.hmpps.calculatereleasedatesapi.earlyrelease.config
 import uk.gov.justice.digital.hmpps.calculatereleasedatesapi.enumerations.ReleaseDateType
 import uk.gov.justice.digital.hmpps.calculatereleasedatesapi.enumerations.ReleaseDateType.HDCED
 import uk.gov.justice.digital.hmpps.calculatereleasedatesapi.model.CalculationResult
+import uk.gov.justice.digital.hmpps.calculatereleasedatesapi.model.DateAndAwarded
 
 @Service
 class SDSProgressionModelFinalDatesService {
@@ -40,26 +41,30 @@ class SDSProgressionModelFinalDatesService {
         val earlyAwarded = early?.let { getAwardedDaysForReleaseDateType(releaseDateType, earlyReleaseCalculation, "post") } ?: 0
         val standardAwarded = standard?.let { getAwardedDaysForReleaseDateType(releaseDateType, standardReleaseCalculation, "pre") } ?: 0
 
-        if (standard != null && early != null && early.minusDays(earlyAwarded).isAfter(standard.minusDays(standardAwarded))) {
-          // the early date is after the standard likely due to a post-commencement sentence being imposed consecutively. in this case the early date should be retained without defaulting
-          mergedDates[releaseDateType] = early
-          earlyReleaseCalculation.breakdownByReleaseDateType[releaseDateType]?.let { earlyBreakdown ->
-            mergedBreakdown[releaseDateType] = earlyBreakdown
+        if (early != null) {
+          val defaultingResult = legislation.applyDefaulting(DateAndAwarded(early, earlyAwarded), standard?.let { DateAndAwarded(it, standardAwarded) }, earliestApplicableDate)
+          when (defaultingResult.outcome) {
+            DefaultingOutcome.DEFAULTED_TO_EARLIEST_APPLICABLE_DATE -> {
+              mergedDates[releaseDateType] = defaultingResult.date
+              earlyReleaseCalculation.breakdownByReleaseDateType[releaseDateType]?.let { earlyBreakdown ->
+                mergedBreakdown[releaseDateType] = earlyBreakdown.copy(
+                  releaseDate = defaultingResult.date,
+                )
+              }
+            }
+            DefaultingOutcome.RETAINED_PRE_LEGISLATION_DATE -> {
+              mergedDates[releaseDateType] = standard!!
+              standardReleaseCalculation.breakdownByReleaseDateType[releaseDateType]?.let { standardBreakdown -> mergedBreakdown[releaseDateType] = standardBreakdown }
+            }
+            DefaultingOutcome.RETAINED_POST_LEGISLATION_DATE -> {
+              mergedDates[releaseDateType] = early
+              earlyReleaseCalculation.breakdownByReleaseDateType[releaseDateType]?.let { earlyBreakdown -> mergedBreakdown[releaseDateType] = earlyBreakdown }
+            }
           }
-        } else if (standard != null &&
-          legislation.applyDefaulting(standard, earliestApplicableDate, standardAwarded).outcome == DefaultingOutcome.DEFAULTED
-        ) {
-          // if the standard date is defaulted using PM rules then it was before the tranche date and should be retained here.
+        } else if (standard != null && standard.minusDays(standardAwarded).isBefore(earliestApplicableDate)) {
+          // if we only generated the date prior to PM taking effect, but it was also in the past (excluding ADAs) at the tranche date then we can retain it
           mergedDates[releaseDateType] = standard
           standardReleaseCalculation.breakdownByReleaseDateType[releaseDateType]?.let { standardBreakdown -> mergedBreakdown[releaseDateType] = standardBreakdown }
-        } else if (early != null) {
-          val defaultingResult = legislation.applyDefaulting(early, earliestApplicableDate, earlyAwarded)
-          mergedDates[releaseDateType] = defaultingResult.date
-          earlyReleaseCalculation.breakdownByReleaseDateType[releaseDateType]?.let { earlyBreakdown ->
-            mergedBreakdown[releaseDateType] = earlyBreakdown.copy(
-              releaseDate = defaultingResult.date,
-            )
-          }
         }
       }
     }
