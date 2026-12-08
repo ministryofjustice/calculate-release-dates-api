@@ -27,7 +27,7 @@ data class SentenceAdjustments(
 
   fun adjustmentsForErsed(): Long = adjustmentsForInitialReleaseWithoutAwarded() + awardedDuringCustodyPriorToErsZero - servedAdaDaysPriorToErsZero
 
-  fun additionsAppliedToDeterminateRelease(): Long = ualDuringCustody + awardedDuringCustody - servedAdaDays
+  fun additionsAppliedToDeterminateRelease(): Long = ualDuringCustody + awardedDuringCustody - servedAdaDays - unusedAdaDays
 
   private fun deductionsAndUalForWholeSentencePeriod(): Long = ualDuringCustody + ualAfterDeterminateRelease - deductions
 
