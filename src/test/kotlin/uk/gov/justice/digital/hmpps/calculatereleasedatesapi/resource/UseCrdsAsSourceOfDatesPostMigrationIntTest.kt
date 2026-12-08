@@ -11,6 +11,7 @@ import org.springframework.test.context.jdbc.Sql
 import org.springframework.test.web.reactive.server.expectBody
 import uk.gov.justice.digital.hmpps.calculatereleasedatesapi.entity.LegacySentenceCalculationTest.Companion.aFullyCompletedLegacySentenceCalculationDto
 import uk.gov.justice.digital.hmpps.calculatereleasedatesapi.entity.LegacySentenceCalculationTest.Companion.aMinimalLegacySentenceCalculationDto
+import uk.gov.justice.digital.hmpps.calculatereleasedatesapi.enumerations.ReleaseDateType
 import uk.gov.justice.digital.hmpps.calculatereleasedatesapi.integration.IntegrationTestBase
 import uk.gov.justice.digital.hmpps.calculatereleasedatesapi.integration.wiremock.MockPrisonService
 import uk.gov.justice.digital.hmpps.calculatereleasedatesapi.integration.wiremock.PrisonApiExtension.Companion.prisonApi
@@ -21,6 +22,10 @@ import uk.gov.justice.digital.hmpps.calculatereleasedatesapi.model.LatestCalcula
 import uk.gov.justice.digital.hmpps.calculatereleasedatesapi.model.NomisCalculationReason
 import uk.gov.justice.digital.hmpps.calculatereleasedatesapi.model.OperativeSentenceEnvelope
 import uk.gov.justice.digital.hmpps.calculatereleasedatesapi.model.OperativeSentenceEnvelopeSource
+import uk.gov.justice.digital.hmpps.calculatereleasedatesapi.model.PrisonerReleaseDates
+import uk.gov.justice.digital.hmpps.calculatereleasedatesapi.model.ReleaseDateValue
+import uk.gov.justice.digital.hmpps.calculatereleasedatesapi.model.ReleaseDatesSource
+import uk.gov.justice.digital.hmpps.calculatereleasedatesapi.model.ReleaseDatesSourceType
 import uk.gov.justice.digital.hmpps.calculatereleasedatesapi.model.external.PrisonerDetails
 import uk.gov.justice.digital.hmpps.calculatereleasedatesapi.model.migration.LegacySentenceCalculationMigrationRequest
 import uk.gov.justice.digital.hmpps.calculatereleasedatesapi.model.migration.LegacySentenceCalculationToCrdsMappingResult
@@ -120,6 +125,32 @@ class UseCrdsAsSourceOfDatesPostMigrationIntTest(private val mockPrisonService: 
       .expectBody<OperativeSentenceEnvelope>()
       .returnResult().responseBody!!
     assertThat(operativeSentenceEnvelope.sentenceEnvelopeSource).isEqualTo(OperativeSentenceEnvelopeSource.CRDS)
+
+    val releaseDates = getReleaseDates()
+    assertThat(releaseDates.source).isEqualTo(ReleaseDatesSource(ReleaseDatesSourceType.BOOKING, BOOKING_ID))
+    assertThat(releaseDates.dates).isEqualTo(
+      listOf(
+        ReleaseDateValue(ReleaseDateType.SED, LocalDate.of(2020, 1, 24)),
+        ReleaseDateValue(ReleaseDateType.LED, LocalDate.of(2020, 1, 22)),
+        ReleaseDateValue(ReleaseDateType.CRD, LocalDate.of(2020, 1, 14)),
+        ReleaseDateValue(ReleaseDateType.ARD, LocalDate.of(2020, 1, 12)),
+        ReleaseDateValue(ReleaseDateType.HDCED, LocalDate.of(2020, 1, 2)),
+        ReleaseDateValue(ReleaseDateType.TUSED, LocalDate.of(2020, 2, 4)),
+        ReleaseDateValue(ReleaseDateType.PRRD, LocalDate.of(2020, 1, 26)),
+        ReleaseDateValue(ReleaseDateType.PED, LocalDate.of(2020, 1, 16)),
+        ReleaseDateValue(ReleaseDateType.ROTL, LocalDate.of(2020, 2, 2)),
+        ReleaseDateValue(ReleaseDateType.ERSED, LocalDate.of(2020, 1, 31)),
+        ReleaseDateValue(ReleaseDateType.HDCAD, LocalDate.of(2020, 1, 4)),
+        ReleaseDateValue(ReleaseDateType.MTD, LocalDate.of(2020, 1, 8)),
+        ReleaseDateValue(ReleaseDateType.ETD, LocalDate.of(2020, 1, 6)),
+        ReleaseDateValue(ReleaseDateType.LTD, LocalDate.of(2020, 1, 10)),
+        ReleaseDateValue(ReleaseDateType.APD, LocalDate.of(2020, 1, 18)),
+        ReleaseDateValue(ReleaseDateType.NPD, LocalDate.of(2020, 1, 20)),
+        ReleaseDateValue(ReleaseDateType.DPRRD, LocalDate.of(2020, 1, 30)),
+        ReleaseDateValue(ReleaseDateType.Tariff, LocalDate.of(2020, 1, 28)),
+        ReleaseDateValue(ReleaseDateType.TERSED, LocalDate.of(2020, 2, 1)),
+      ),
+    )
   }
 
   @Test
@@ -194,6 +225,16 @@ class UseCrdsAsSourceOfDatesPostMigrationIntTest(private val mockPrisonService: 
       .returnResult().responseBody!!
     assertThat(operativeSentenceEnvelope.sentenceEnvelopeSource).isEqualTo(OperativeSentenceEnvelopeSource.NOMIS)
   }
+
+  private fun getReleaseDates() = webTestClient.get()
+    .uri("/person/$PRISONER_ID/release-dates")
+    .accept(APPLICATION_JSON)
+    .headers(setAuthorisation(roles = listOf("CALCULATE_RELEASE_DATES__RELEASE_DATES__RO")))
+    .exchange()
+    .expectStatus().isOk
+    .expectHeader().contentType(APPLICATION_JSON)
+    .expectBody<PrisonerReleaseDates>()
+    .returnResult().responseBody!!
 
   companion object {
     private const val PRISONER_ID = "default"
