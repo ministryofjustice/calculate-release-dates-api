@@ -67,7 +67,7 @@ data class SentenceCalcDates(
   val effectiveSentenceEndDate: LocalDate?,
 ) {
 
-  private fun toComparableCalculatedMap(): Map<ReleaseDateType, LocalDate?> = mapOf(
+  fun toComparableCalculatedMap(): Map<ReleaseDateType, LocalDate?> = mapOf(
     ReleaseDateType.SED to (sentenceExpiryOverrideDate ?: sentenceExpiryCalculatedDate),
     ReleaseDateType.ARD to (automaticReleaseOverrideDate ?: automaticReleaseDate),
     ReleaseDateType.CRD to (conditionalReleaseOverrideDate ?: conditionalReleaseDate),

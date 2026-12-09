@@ -212,7 +212,8 @@ class TimelineSentenceCalculationHandler(
     latestRelease: Pair<LocalDate, CalculableSentence>,
   ): Pair<Long, Long> {
     if (latestRelease.second.isCalculationInitialised()) {
-      val previousReleaseWithoutAdas = latestRelease.second.sentenceCalculation.releaseDateWithoutAwarded
+      val adasAppliedToPreviousDeterminateRelease = latestRelease.second.sentenceCalculation.adjustments.awardedDuringCustody - latestRelease.second.sentenceCalculation.adjustments.servedAdaDays - latestRelease.second.sentenceCalculation.adjustments.unusedAdaDays
+      val previousReleaseWithoutAdas = latestRelease.second.sentenceCalculation.adjustedDeterminateReleaseDateDefaultedForApplicableSdsLegislation().minusDays(adasAppliedToPreviousDeterminateRelease)
       if (custodialSentences.isNotEmpty() && sentenceDate.isAfter(previousReleaseWithoutAdas)) {
         val servedAdas = ChronoUnit.DAYS.between(previousReleaseWithoutAdas, sentenceDate) - 1
         val servedAdasPriorToErsZero = if (latestRelease.first.isBefore(ersedConfiguration.ersZeroCommencementDate)) servedAdas else 0

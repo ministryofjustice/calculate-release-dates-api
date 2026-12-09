@@ -1,0 +1,164 @@
+{
+  "booking": {
+    "offender": {
+      "reference": "ABC123",
+      "dateOfBirth": "1990-01-01"
+    },
+    "sentences": [
+      {
+        "offence": {
+          "committedAt": "2019-01-26",
+          "offenceCode": "TH68045"
+        },
+        "duration": {
+          "durationElements": {
+            "YEARS": 5
+          }
+        },
+        "sentencedAt": "2020-03-06",
+        "identifier": "3f7f917c-ed22-3893-8a89-322399c8b11d",
+        "recall": {
+          "recallType": "STANDARD_RECALL",
+          "revocationDate": "2025-05-30"
+        },
+        "releaseArrangements": {
+          "sdsEarlyReleaseExclusions": [
+            "VIOLENT"
+          ],
+          "isSDSPlus": false,
+          "isSDSPlusEligibleSentenceTypeLengthAndOffence": false,
+          "isSection250": false
+        }
+      },
+      {
+        "offence": {
+          "committedAt": "2022-09-29",
+          "offenceCode": "MD71170"
+        },
+        "duration": {
+          "durationElements": {
+            "YEARS": 4
+          }
+        },
+        "sentencedAt": "2022-12-12",
+        "identifier": "4cf6cd87-7e16-364c-9651-828f2bc4b6fe",
+        "recall": {
+          "recallType": "STANDARD_RECALL",
+          "revocationDate": "2025-05-30"
+        },
+        "releaseArrangements": {
+          "isSDSPlus": false,
+          "isSDSPlusEligibleSentenceTypeLengthAndOffence": false,
+          "sdsEarlyReleaseExclusions": [],
+          "isSection250": false
+        }
+      },
+      {
+        "offence": {
+          "committedAt": "2025-05-27",
+          "offenceCode": "OF61131"
+        },
+        "duration": {
+          "durationElements": {
+            "MONTHS": 1,
+            "YEARS": 2
+          }
+        },
+        "sentencedAt": "2026-01-14",
+        "identifier": "e526fcff-33c6-3811-b871-65a8213de08a",
+        "releaseArrangements": {
+          "isSDSPlus": false,
+          "isSDSPlusEligibleSentenceTypeLengthAndOffence": false,
+          "sdsEarlyReleaseExclusions": [],
+          "isSection250": false
+        }
+      },
+      {
+        "type": "AFineSentence",
+        "offence": {
+          "committedAt": "2023-01-04",
+          "offenceCode": "MD71170"
+        },
+        "duration": {
+          "durationElements": {
+            "DAYS": 8
+          }
+        },
+        "sentencedAt": "2026-02-17",
+        "identifier": "24593202-1b64-3caf-8b76-2ea49fb3ae69"
+      },
+      {
+        "type": "AFineSentence",
+        "offence": {
+          "committedAt": "2020-03-06",
+          "offenceCode": "TH68045"
+        },
+        "duration": {
+          "durationElements": {
+            "DAYS": 8
+          }
+        },
+        "sentencedAt": "2026-02-17",
+        "identifier": "4cab271c-56b9-38c9-9ef8-cb029afbb598",
+        "fineAmount": 2.2E+2
+      }
+    ],
+    "adjustments": {
+      "ADDITIONAL_DAYS_AWARDED": [
+        {
+          "appliesToSentencesFrom": "2026-08-21",
+          "numberOfDays": 26,
+          "fromDate": "2026-08-21",
+          "additionalInfo": {
+            "type": "NONE"
+          }
+        }
+      ],
+      "RECALL_REMAND": [
+        {
+          "appliesToSentencesFrom": "2020-03-06",
+          "numberOfDays": 48,
+          "fromDate": "2020-01-18",
+          "toDate": "2020-03-05",
+          "additionalInfo": {
+            "type": "NONE"
+          }
+        }
+      ]
+    },
+    "externalMovements": [
+      {
+        "movementDate": "2022-07-18",
+        "movementReason": "CRD",
+        "direction": "OUT"
+      },
+      {
+        "movementDate": "2022-09-30",
+        "movementReason": "REMAND",
+        "direction": "IN"
+      },
+      {
+        "movementDate": "2025-01-16",
+        "movementReason": "CRD",
+        "direction": "OUT"
+      },
+      {
+        "movementDate": "2025-05-30",
+        "movementReason": "RECALL_ADMISSION",
+        "direction": "IN"
+      },
+      {
+        "movementDate": "2025-05-30",
+        "movementReason": "REMAND",
+        "direction": "IN"
+      }
+    ]
+  },
+  "userInputs": {
+    "useOffenceIndicators": true
+  },
+  "params": "sds-progression-model-october",
+  "featureToggles": {
+    "adultHdcSuspended": true
+  }
+}

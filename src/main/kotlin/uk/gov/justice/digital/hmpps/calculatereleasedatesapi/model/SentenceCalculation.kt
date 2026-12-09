@@ -4,6 +4,7 @@ import uk.gov.justice.digital.hmpps.calculatereleasedatesapi.earlyrelease.config
 import uk.gov.justice.digital.hmpps.calculatereleasedatesapi.earlyrelease.config.FTRLegislation
 import uk.gov.justice.digital.hmpps.calculatereleasedatesapi.earlyrelease.config.SDSLegislation
 import uk.gov.justice.digital.hmpps.calculatereleasedatesapi.enumerations.ReleaseDateType
+import uk.gov.justice.digital.hmpps.calculatereleasedatesapi.service.timeline.SnapshotName
 import uk.gov.justice.digital.hmpps.calculatereleasedatesapi.util.isBeforeOrEqualTo
 import java.math.BigDecimal
 import java.time.LocalDate
@@ -20,6 +21,7 @@ data class SentenceCalculation(
 
   var applicableFtrLegislation: ApplicableLegislation<FTRLegislation>? = null
   var applicableSdsLegislation: ApplicableLegislation<SDSLegislation>? = null
+  val releaseDateSnapshots: MutableMap<SnapshotName, DateAndAwarded> = mutableMapOf()
 
   val releaseDateCalculation: ReleaseDateCalculation get() = unadjustedReleaseDate.releaseDateCalculation
   val numberOfDaysToSentenceExpiryDate: Int get() = releaseDateCalculation.numberOfDaysToSentenceExpiryDate
@@ -37,6 +39,11 @@ data class SentenceCalculation(
       } else {
         sentence.sentencedAt
       }
+    }
+
+  val adjustedDeterminateReleaseDateAndAwarded: DateAndAwarded
+    get() {
+      return DateAndAwarded(adjustedDeterminateReleaseDate, adjustments.awardedDuringCustody - adjustments.servedAdaDays - adjustments.unusedAdaDays)
     }
 
   fun getDateByType(type: ReleaseDateType): LocalDate? = when (type) {
@@ -200,13 +207,21 @@ data class SentenceCalculation(
       }
     }
 
-  fun releaseDateDefaultedByCommencement(): LocalDate {
+  fun releaseDateDefaultedByCommencement(): LocalDate = if (sentence.isRecall()) {
+    // PRRD is already adjusted for FTR56 commencement
+    adjustedPostRecallReleaseDate!!
+  } else {
+    adjustedDeterminateReleaseDateDefaultedForApplicableSdsLegislation()
+  }
+
+  fun adjustedDeterminateReleaseDateDefaultedForApplicableSdsLegislation(): LocalDate {
     val applicableSdsLegislation = applicableSdsLegislation
-    return if (sentence.isRecall()) {
-      // PRRD is already adjusted for FTR56 commencement
-      adjustedPostRecallReleaseDate!!
-    } else if (applicableSdsLegislation != null && applicableSdsLegislation.earliestApplicableDate != null) {
-      applicableSdsLegislation.legislation.applyDefaulting(adjustedDeterminateReleaseDate, applicableSdsLegislation.earliestApplicableDate, adjustments.awardedDuringCustody).date
+    return if (applicableSdsLegislation != null && applicableSdsLegislation.earliestApplicableDate != null) {
+      applicableSdsLegislation.legislation.applyDefaulting(
+        adjustedDeterminateReleaseDateAndAwarded,
+        applicableSdsLegislation.legislation.preLegislationSnapshotName?.let { releaseDateSnapshots[it] },
+        applicableSdsLegislation.earliestApplicableDate,
+      ).date
     } else {
       adjustedDeterminateReleaseDate
     }
@@ -223,7 +238,9 @@ data class SentenceCalculation(
     }
   var isReleaseDateConditional: Boolean = false
 
-  private fun isDateDefaultedToCommencement(releaseDate: LocalDate): Boolean = applicableSdsLegislation?.earliestApplicableDate != null && releaseDate.isBeforeOrEqualTo(applicableSdsLegislation?.earliestApplicableDate!!)
+  fun createReleaseDateSnapshot(snapshotName: SnapshotName) {
+    releaseDateSnapshots[snapshotName] = adjustedDeterminateReleaseDateAndAwarded
+  }
 
   fun buildString(releaseDateTypes: List<ReleaseDateType>): String {
     val formatter = DateTimeFormatter.ofPattern("dd/MM/yyyy")

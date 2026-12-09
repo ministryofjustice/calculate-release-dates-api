@@ -114,6 +114,25 @@ class RecordARecallControllerIntTest(private val mockManageOffencesClient: MockM
     }
 
     @Test
+    fun `RASS-2930 one day sentences without a SLED in a recalled envelope are recalled`() {
+      val result = createCalculationForRecordARecall("RASS-2930", RecordARecallRequest(revocationDate = LocalDate.of(2025, 6, 1)))
+
+      assertThat(result.decision).isEqualTo(RecordARecallDecision.AUTOMATED)
+      assertThat(result.validationMessages).isEmpty()
+
+      val recallableSequences = result.automatedCalculationData!!.recallableSentences.map { it.sentenceSequence }
+
+      // sequence 1 has a LED. 2 is the one-day sentence on the same case as 1. 3 is a 1-day sentence on another case.
+      assertThat(recallableSequences).contains(1, 2)
+      val oneDaySentence = result.automatedCalculationData.recallableSentences.first { it.sentenceSequence == 2 }
+      assertThat(oneDaySentence.sentenceCalculation.licenseExpiry).isNull()
+
+      val ineligibleSequences = result.automatedCalculationData.ineligibleSentences.map { it.sentenceSequence }
+      assertThat(ineligibleSequences).containsExactly(3)
+      assertThat(ineligibleSequences).doesNotContain(2)
+    }
+
+    @Test
     fun `Expired sentences on same case as recallable sentences should also be recalled`() {
       val result = createCalculationForRecordARecall(
         "RCLL-691",

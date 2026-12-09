@@ -5,6 +5,9 @@ import jakarta.persistence.Entity
 import jakarta.persistence.Id
 import jakarta.persistence.Table
 import jakarta.validation.constraints.NotNull
+import uk.gov.justice.digital.hmpps.calculatereleasedatesapi.enumerations.ReleaseDateType
+import uk.gov.justice.digital.hmpps.calculatereleasedatesapi.model.OffenderKeyDates
+import uk.gov.justice.digital.hmpps.calculatereleasedatesapi.model.SentenceCalculationSummary
 import uk.gov.justice.digital.hmpps.calculatereleasedatesapi.model.migration.LegacySentenceCalculationDto
 import java.time.LocalDate
 import java.time.LocalDateTime
@@ -220,7 +223,58 @@ data class LegacySentenceCalculation(
     nomisRecordedBy = this.nomisRecordedBy,
   )
 
+  fun toOffenderKeyDates(): OffenderKeyDates = OffenderKeyDates(
+    reasonCode = calculationReasonCode,
+    comment = commentText,
+    calculatedAt = calculationDate,
+    calculatedByUserId = nomisCreatedBy,
+    homeDetentionCurfewEligibilityDate = hdcedOverriddenDate ?: hdcedCalculatedDate,
+    earlyTermDate = etdOverriddenDate ?: etdCalculatedDate,
+    midTermDate = mtdOverriddenDate ?: mtdCalculatedDate,
+    lateTermDate = ltdOverriddenDate ?: ltdCalculatedDate,
+    dtoPostRecallReleaseDate = dprrdOverriddenDate ?: dprrdCalculatedDate,
+    automaticReleaseDate = ardOverriddenDate ?: ardCalculatedDate,
+    conditionalReleaseDate = crdOverriddenDate ?: crdCalculatedDate,
+    paroleEligibilityDate = pedOverriddenDate ?: pedCalculatedDate,
+    nonParoleDate = npdOverriddenDate ?: npdCalculatedDate,
+    licenceExpiryDate = ledOverriddenDate ?: ledCalculatedDate,
+    postRecallReleaseDate = prrdOverriddenDate ?: prrdCalculatedDate,
+    sentenceExpiryDate = sedOverriddenDate ?: sedCalculatedDate,
+    topupSupervisionExpiryDate = tusedOverriddenDate ?: tusedCalculatedDate,
+    homeDetentionCurfewApprovedDate = hdcadOverriddenDate ?: hdcadCalculatedDate,
+    tariffDate = tariffOverriddenDate ?: tariffCalculatedDate,
+    approvedParoleDate = apdOverriddenDate ?: apdCalculatedDate,
+    earlyRemovalSchemeEligibilityDate = ersedOverriddenDate,
+    tariffExpiredRemovalSchemeEligibilityDate = tersedOverriddenDate,
+    releaseOnTemporaryLicenceDate = rotlOverriddenDate,
+    homeDetentionCurfewEligibilityDateOverridden = isOverridden(hdcedCalculatedDate, hdcedOverriddenDate),
+    conditionalReleaseDateOverridden = isOverridden(crdCalculatedDate, crdOverriddenDate),
+    licenceExpiryDateOverridden = isOverridden(ledCalculatedDate, ledOverriddenDate),
+    sentenceExpiryDateOverridden = isOverridden(sedCalculatedDate, sedOverriddenDate),
+    nonParoleDateOverridden = isOverridden(npdCalculatedDate, npdOverriddenDate),
+    automaticReleaseDateOverridden = isOverridden(ardCalculatedDate, ardOverriddenDate),
+    topupSupervisionExpiryDateOverridden = isOverridden(tusedCalculatedDate, tusedOverriddenDate),
+    paroleEligibilityDateOverridden = isOverridden(pedCalculatedDate, pedOverriddenDate),
+    // these are not supported by CRDS
+    judiciallyImposedSentenceLength = null,
+    effectiveSentenceEndDate = null,
+    sentenceLength = null,
+  )
+
+  fun toSentenceCalculationSummary() = SentenceCalculationSummary(
+    bookingId = bookingId,
+    offenderNo = prisonerId,
+    offenderSentCalculationId = nomisCalculationId,
+    calculationDate = calculationDate,
+    commentText = commentText,
+    calculationReason = calculationReasonCode,
+    calculatedByUserId = nomisCreatedBy,
+  )
+
   companion object {
+
+    private fun isOverridden(calculatedDate: LocalDate?, overrideDate: LocalDate?): Boolean = overrideDate != null && (calculatedDate == null || !overrideDate.isEqual(calculatedDate))
+
     fun fromDto(legacySentenceCalculation: LegacySentenceCalculationDto, calculationRequest: CalculationRequest?): LegacySentenceCalculation = LegacySentenceCalculation(
       nomisCalculationId = legacySentenceCalculation.nomisCalculationId,
       prisonerId = legacySentenceCalculation.prisonerId,
@@ -273,4 +327,54 @@ data class LegacySentenceCalculation(
       nomisRecordedBy = legacySentenceCalculation.nomisRecordedBy,
     )
   }
+
+  fun toComparableCalculatedMap(): Map<ReleaseDateType, LocalDate?> = mapOf(
+    ReleaseDateType.SED to (sedOverriddenDate ?: sedCalculatedDate),
+    ReleaseDateType.ARD to (ardOverriddenDate ?: ardCalculatedDate),
+    ReleaseDateType.CRD to (crdOverriddenDate ?: crdCalculatedDate),
+    ReleaseDateType.NPD to (npdOverriddenDate ?: npdCalculatedDate),
+    ReleaseDateType.PRRD to (prrdOverriddenDate ?: prrdCalculatedDate),
+    ReleaseDateType.LED to (ledOverriddenDate ?: ledCalculatedDate),
+    ReleaseDateType.HDCED to (hdcedOverriddenDate ?: hdcedCalculatedDate),
+    ReleaseDateType.PED to (pedOverriddenDate ?: pedCalculatedDate),
+    ReleaseDateType.ETD to (etdOverriddenDate ?: etdCalculatedDate),
+    ReleaseDateType.MTD to (mtdOverriddenDate ?: mtdCalculatedDate),
+    ReleaseDateType.LTD to (ltdOverriddenDate ?: ltdCalculatedDate),
+    ReleaseDateType.TUSED to (tusedOverriddenDate ?: tusedCalculatedDate),
+    ReleaseDateType.DPRRD to (dprrdOverriddenDate ?: dprrdCalculatedDate),
+    ReleaseDateType.ERSED to ersedOverriddenDate,
+  )
+  fun toCalculatedMap(): Map<ReleaseDateType, LocalDate?> = mapOf(
+    ReleaseDateType.SED to sedCalculatedDate,
+    ReleaseDateType.ARD to ardCalculatedDate,
+    ReleaseDateType.CRD to crdCalculatedDate,
+    ReleaseDateType.NPD to npdCalculatedDate,
+    ReleaseDateType.PRRD to prrdCalculatedDate,
+    ReleaseDateType.LED to ledCalculatedDate,
+    ReleaseDateType.HDCED to hdcedCalculatedDate,
+    ReleaseDateType.PED to pedCalculatedDate,
+    ReleaseDateType.ETD to etdCalculatedDate,
+    ReleaseDateType.MTD to mtdCalculatedDate,
+    ReleaseDateType.LTD to ltdCalculatedDate,
+    ReleaseDateType.TUSED to tusedCalculatedDate,
+    ReleaseDateType.DPRRD to dprrdCalculatedDate,
+    ReleaseDateType.ERSED to ersedOverriddenDate,
+  )
+
+  fun toOverrideMap(): Map<ReleaseDateType, LocalDate?> = mapOf(
+    ReleaseDateType.SED to sedOverriddenDate,
+    ReleaseDateType.ARD to ardOverriddenDate,
+    ReleaseDateType.CRD to crdOverriddenDate,
+    ReleaseDateType.NPD to npdOverriddenDate,
+    ReleaseDateType.PRRD to prrdOverriddenDate,
+    ReleaseDateType.LED to ledOverriddenDate,
+    ReleaseDateType.HDCED to hdcedOverriddenDate,
+    ReleaseDateType.PED to pedOverriddenDate,
+    ReleaseDateType.ETD to etdOverriddenDate,
+    ReleaseDateType.MTD to mtdOverriddenDate,
+    ReleaseDateType.LTD to ltdOverriddenDate,
+    ReleaseDateType.TUSED to tusedOverriddenDate,
+    ReleaseDateType.DPRRD to dprrdOverriddenDate,
+    ReleaseDateType.ERSED to ersedOverriddenDate,
+  )
 }

@@ -6,11 +6,13 @@ import uk.gov.justice.digital.hmpps.calculatereleasedatesapi.enumerations.Releas
 import uk.gov.justice.digital.hmpps.calculatereleasedatesapi.enumerations.SentenceIdentificationTrack
 import uk.gov.justice.digital.hmpps.calculatereleasedatesapi.model.AbstractSentence
 import uk.gov.justice.digital.hmpps.calculatereleasedatesapi.model.CalculableSentence
+import uk.gov.justice.digital.hmpps.calculatereleasedatesapi.model.DateAndAwarded
 import uk.gov.justice.digital.hmpps.calculatereleasedatesapi.model.ExternalMovementReason
 import uk.gov.justice.digital.hmpps.calculatereleasedatesapi.model.StandardDeterminateSentence
 import uk.gov.justice.digital.hmpps.calculatereleasedatesapi.service.ImportantDates
 import uk.gov.justice.digital.hmpps.calculatereleasedatesapi.service.ReleaseMultiplier
 import uk.gov.justice.digital.hmpps.calculatereleasedatesapi.service.timeline.ExternalMovementTimeline
+import uk.gov.justice.digital.hmpps.calculatereleasedatesapi.service.timeline.SnapshotName
 import uk.gov.justice.digital.hmpps.calculatereleasedatesapi.service.timeline.TimelineCalculationEvent
 import uk.gov.justice.digital.hmpps.calculatereleasedatesapi.service.timeline.TimelineCalculationEvent.ProgressionModelSnapshotTimelineCalculationEvent
 import uk.gov.justice.digital.hmpps.calculatereleasedatesapi.service.timeline.TimelineCalculationEvent.SDS40SnapshotTimelineCalculationEvent
@@ -26,15 +28,16 @@ import java.time.temporal.ChronoUnit
 sealed interface SDSLegislation : Legislation {
   val releaseMultiplier: Map<SentenceIdentificationTrack, ReleaseMultiplier>
   val filter: EarlyReleaseSentenceFilter
+  val preLegislationSnapshotName: SnapshotName?
 
   fun requiredTimelineCalculations(): List<TimelineCalculationEvent> = listOf(SDSLegislationCommencementTimelineCalculationEvent(commencementDate(), legislation = this))
 
   fun appliesToSentence(part: AbstractSentence) = filter.isIncluded(part)
 
-  fun applyDefaulting(calculatedDate: LocalDate, earliestApplicableDate: LocalDate?, awardedDays: Long): DefaultingResult = if (earliestApplicableDate != null && earliestApplicableDate.isAfter(calculatedDate)) {
-    DefaultingResult(earliestApplicableDate, DefaultingOutcome.DEFAULTED)
+  fun applyDefaulting(postLegislationDateAndAwarded: DateAndAwarded, preLegislationDateAndAwarded: DateAndAwarded?, earliestApplicableDate: LocalDate?): DefaultingResult = if (earliestApplicableDate != null && earliestApplicableDate.isAfter(postLegislationDateAndAwarded.date)) {
+    DefaultingResult(earliestApplicableDate, DefaultingOutcome.DEFAULTED_TO_EARLIEST_APPLICABLE_DATE)
   } else {
-    DefaultingResult(calculatedDate, DefaultingOutcome.RETAINED)
+    DefaultingResult(postLegislationDateAndAwarded.date, DefaultingOutcome.RETAINED_POST_LEGISLATION_DATE)
   }
 
   fun modifyConditionalReleaseAndReleaseDateTypes(sentence: CalculableSentence) = Unit
@@ -44,6 +47,7 @@ sealed interface SDSLegislation : Legislation {
     override val filter: EarlyReleaseSentenceFilter,
   ) : SDSLegislation {
     override val legislationName = LegislationName.SDS_DEFAULT
+    override val preLegislationSnapshotName = null
 
     override fun commencementDate(): LocalDate = LocalDate.MIN
   }
@@ -54,6 +58,7 @@ sealed interface SDSLegislation : Legislation {
     override val filter: EarlyReleaseSentenceFilter,
   ) : SDSLegislationWithTranches {
     override val legislationName = LegislationName.SDS_40
+    override val preLegislationSnapshotName = SnapshotName.BEFORE_SDS40_TRANCHE
     override val trancheSelectionStrategy: SDSTrancheSelectionStrategy = SDS40TrancheSelectionStrategy()
 
     override fun requiredTimelineCalculations(): List<TimelineCalculationEvent> = super.requiredTimelineCalculations() + tranches.flatMap { tranche ->
@@ -99,6 +104,7 @@ sealed interface SDSLegislation : Legislation {
     override val filter: EarlyReleaseSentenceFilter,
   ) : SDSLegislation {
     override val legislationName = LegislationName.SDS_40_ADDITIONAL_EXCLUDED_OFFENCES
+    override val preLegislationSnapshotName = null
 
     override fun commencementDate(): LocalDate = commencementDate
 
@@ -111,6 +117,7 @@ sealed interface SDSLegislation : Legislation {
   ) : SDSLegislationWithTranches {
     override val filter: EarlyReleaseSentenceFilter = EarlyReleaseSentenceFilter.SDS_PROGRESSION_MODEL
     override val legislationName = LegislationName.SDS_PROGRESSION_MODEL
+    override val preLegislationSnapshotName = SnapshotName.BEFORE_PROGRESSION_MODEL_TRANCHE
     override val trancheSelectionStrategy: SDSTrancheSelectionStrategy = SDSProgressionModelTrancheSelectionStrategy()
 
     override fun requiredTimelineCalculations(): List<TimelineCalculationEvent> = super.requiredTimelineCalculations() + tranches.flatMap { tranche ->
@@ -131,13 +138,18 @@ sealed interface SDSLegislation : Legislation {
      * We also remove ADAs when deciding whether to default to the tranche commencement date for the same reason and in the case they are defaulted to tranche
      * commencement the ADAs are then added onto it.
      */
-    override fun applyDefaulting(calculatedDate: LocalDate, earliestApplicableDate: LocalDate?, awardedDays: Long): DefaultingResult {
-      val calculatedDateMinusAwardedAndUalPostProgression = calculatedDate.minusDays(awardedDays)
-      return if (earliestApplicableDate != null && earliestApplicableDate.isAfter(calculatedDateMinusAwardedAndUalPostProgression)) {
-        DefaultingResult(earliestApplicableDate.plusDays(awardedDays), DefaultingOutcome.DEFAULTED)
-      } else {
-        DefaultingResult(calculatedDate, DefaultingOutcome.RETAINED)
-      }
+    override fun applyDefaulting(postLegislationDateAndAwarded: DateAndAwarded, preLegislationDateAndAwarded: DateAndAwarded?, earliestApplicableDate: LocalDate?): DefaultingResult = if (preLegislationDateAndAwarded != null && postLegislationDateAndAwarded.date.minusDays(postLegislationDateAndAwarded.awarded).isAfter(preLegislationDateAndAwarded.date.minusDays(preLegislationDateAndAwarded.awarded))) {
+      // the post legislation date is after the pre-legislation date then it is likely due to a post-commencement sentence being imposed consecutively. in this case the post-legislation date should be retained without defaulting
+      DefaultingResult(postLegislationDateAndAwarded.date, DefaultingOutcome.RETAINED_POST_LEGISLATION_DATE)
+    } else if (preLegislationDateAndAwarded != null && earliestApplicableDate != null && earliestApplicableDate.isAfter(preLegislationDateAndAwarded.date.minusDays(preLegislationDateAndAwarded.awarded))) {
+      // if the pre-legislation date is before the effective date it should be retained
+      DefaultingResult(preLegislationDateAndAwarded.date, DefaultingOutcome.RETAINED_PRE_LEGISLATION_DATE)
+    } else if (earliestApplicableDate != null && earliestApplicableDate.isAfter(postLegislationDateAndAwarded.date.minusDays(postLegislationDateAndAwarded.awarded))) {
+      // if the post-legislation date is before the earliest applicable date then it should become the earliest applicable date plus any ADAs
+      DefaultingResult(earliestApplicableDate.plusDays(postLegislationDateAndAwarded.awarded), DefaultingOutcome.DEFAULTED_TO_EARLIEST_APPLICABLE_DATE)
+    } else {
+      // we can use the post legislation date
+      DefaultingResult(postLegislationDateAndAwarded.date, DefaultingOutcome.RETAINED_POST_LEGISLATION_DATE)
     }
 
     /*

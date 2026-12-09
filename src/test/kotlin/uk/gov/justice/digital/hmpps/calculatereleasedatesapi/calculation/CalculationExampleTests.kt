@@ -125,7 +125,14 @@ abstract class CalculationExampleTests : SpringTestBase() {
           .describedAs("affectedBySds40")
           .isEqualTo(expectedResult.affectedBySds40)
       }
-      if (expectedResult.affectedByProgressionModel != null) {
+      val progressionModel = jsonTransformation.mapper.readTree(
+        jsonTransformation.getJsonTest("$example.json", "overall_calculation_response"),
+      ).get("affectedByProgressionModel")
+      if (progressionModel != null && progressionModel.isNull) {
+        assertThat(calculatedReleaseDates.calculationResult.affectedByProgressionModel)
+          .describedAs("affectedByProgressionModel")
+          .isNull()
+      } else if (expectedResult.affectedByProgressionModel != null) {
         assertThat(calculatedReleaseDates.calculationResult.affectedByProgressionModel)
           .describedAs("affectedByProgressionModel")
           .isEqualTo(expectedResult.affectedByProgressionModel)

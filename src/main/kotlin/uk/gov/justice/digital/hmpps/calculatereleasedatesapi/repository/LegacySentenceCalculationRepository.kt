@@ -23,4 +23,12 @@ interface LegacySentenceCalculationRepository : JpaRepository<LegacySentenceCalc
   @Query("UPDATE LegacySentenceCalculation SET prisonerId = :toPrisoner WHERE bookingId = :bookingId and prisonerId = :fromPrisoner")
   @Modifying
   fun moveBooking(bookingId: Long, fromPrisoner: String, toPrisoner: String)
+
+  fun findFirstByBookingIdOrderByCalculationDateDesc(bookingId: Long): LegacySentenceCalculation?
+
+  fun findFirstByPrisonerIdOrderByCalculationDateDesc(prisonerId: String): LegacySentenceCalculation?
+
+  fun findByPrisonerIdAndBookingIdOrderByCalculationDateDesc(prisonerId: String, bookingId: Long): List<LegacySentenceCalculation>
+
+  fun findByCalculationRequestId(calculationRequestId: Long): LegacySentenceCalculation?
 }

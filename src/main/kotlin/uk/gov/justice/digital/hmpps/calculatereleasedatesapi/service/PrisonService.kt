@@ -1,10 +1,13 @@
 package uk.gov.justice.digital.hmpps.calculatereleasedatesapi.service
 
 import arrow.core.Either
+import arrow.core.left
+import arrow.core.right
 import org.slf4j.Logger
 import org.slf4j.LoggerFactory
 import org.springframework.core.codec.DecodingException
 import org.springframework.stereotype.Service
+import org.springframework.transaction.annotation.Transactional
 import uk.gov.justice.digital.hmpps.calculatereleasedatesapi.config.FeatureToggles
 import uk.gov.justice.digital.hmpps.calculatereleasedatesapi.exceptions.NoValidReturnToCustodyDateException
 import uk.gov.justice.digital.hmpps.calculatereleasedatesapi.model.NomisCalculationReason
@@ -20,12 +23,17 @@ import uk.gov.justice.digital.hmpps.calculatereleasedatesapi.model.external.pris
 import uk.gov.justice.digital.hmpps.calculatereleasedatesapi.model.external.prisonapi.PrisonApiExternalMovement
 import uk.gov.justice.digital.hmpps.calculatereleasedatesapi.model.external.prisonapi.PrisonerInPrisonSummary
 import uk.gov.justice.digital.hmpps.calculatereleasedatesapi.prisonapi.model.CalculablePrisoner
+import uk.gov.justice.digital.hmpps.calculatereleasedatesapi.repository.LegacyCalculationReasonRepository
+import uk.gov.justice.digital.hmpps.calculatereleasedatesapi.repository.LegacySentenceCalculationRepository
 import java.time.LocalDate
+import kotlin.jvm.optionals.getOrNull
 
 @Service
 class PrisonService(
   private val prisonApiClient: PrisonApiClient,
   private val releaseArrangementLookupService: ReleaseArrangementLookupService,
+  private val legacyCalculationReasonRepository: LegacyCalculationReasonRepository,
+  private val legacySentenceCalculationRepository: LegacySentenceCalculationRepository,
   private val featureToggles: FeatureToggles,
 ) {
 
@@ -102,15 +110,43 @@ class PrisonService(
     return calculableSentenceEnvelope
   }
 
-  fun getCalculationsForAPrisonerId(prisonerId: String): List<SentenceCalculationSummary> = prisonApiClient.getCalculationsForAPrisonerId(prisonerId)
+  fun getCalculationsForAPrisonerId(prisonerId: String): List<SentenceCalculationSummary> {
+    if (featureToggles.useCrdsAsSourceOfDates) {
+      // limited to current booking as Prison API does that behind the scenes
+      val bookingId = getOffenderDetail(prisonerId).bookingId
+      return legacySentenceCalculationRepository.findByPrisonerIdAndBookingIdOrderByCalculationDateDesc(prisonerId, bookingId)
+        .map { it.toSentenceCalculationSummary() }
+    }
+    return prisonApiClient.getCalculationsForAPrisonerId(prisonerId)
+  }
 
   fun getAgenciesByType(type: String) = prisonApiClient.getAgenciesByType(type)
 
-  fun getOffenderKeyDates(bookingId: Long): Either<String, OffenderKeyDates> = prisonApiClient.getOffenderKeyDates(bookingId)
+  @Transactional(readOnly = true)
+  fun getOffenderKeyDates(bookingId: Long): Either<String, OffenderKeyDates> {
+    if (featureToggles.useCrdsAsSourceOfDates) {
+      val latestByBookingId = legacySentenceCalculationRepository.findFirstByBookingIdOrderByCalculationDateDesc(bookingId)
+      return latestByBookingId?.toOffenderKeyDates()?.right() ?: "Booking ($bookingId) not found or has no calculations".left()
+    }
+    return prisonApiClient.getOffenderKeyDates(bookingId)
+  }
 
-  fun getNOMISCalcReasons(): List<NomisCalculationReason> = prisonApiClient.getNOMISCalcReasons()
+  @Transactional(readOnly = true)
+  fun getNOMISOffenderKeyDates(offenderSentCalcId: Long): Either<String, OffenderKeyDates> {
+    if (featureToggles.useCrdsAsSourceOfDates) {
+      val legacySentenceCalculation = legacySentenceCalculationRepository.findById(offenderSentCalcId).getOrNull()
+      return legacySentenceCalculation?.toOffenderKeyDates()?.right() ?: "Offender Key Dates for offenderSentCalcId ($offenderSentCalcId) not found".left()
+    }
+    return prisonApiClient.getNOMISOffenderKeyDates(offenderSentCalcId)
+  }
 
-  fun getNOMISOffenderKeyDates(offenderSentCalcId: Long): Either<String, OffenderKeyDates> = prisonApiClient.getNOMISOffenderKeyDates(offenderSentCalcId)
+  @Transactional(readOnly = true)
+  fun getNOMISCalcReasons(): List<NomisCalculationReason> {
+    if (featureToggles.useCrdsAsSourceOfDates) {
+      return legacyCalculationReasonRepository.findAll().map { NomisCalculationReason(it.code, it.description) }
+    }
+    return prisonApiClient.getNOMISCalcReasons()
+  }
 
   fun getPrisonerInPrisonSummary(prisonerId: String): PrisonerInPrisonSummary = prisonApiClient.getPrisonerInPrisonSummary(prisonerId)
 

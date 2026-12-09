@@ -173,14 +173,22 @@ class RecordARecallDecisionService(
     val output = calculation.calculationOutput!!
     val (sentenceGroupsReleasedBeforeRevocation, sentenceGroupsReleasedAfterRevocation) = output.sentenceGroup.partition { it.to.isBeforeOrEqualTo(recordARecallRequest.revocationDate) }
     val sentencesAndTheirGroups = sentenceGroupsReleasedBeforeRevocation.flatMap { it.sentences.map { sentence -> it to sentence } }
-    val (eligibleSentences, ineligibleSentences) = sentencesAndTheirGroups.partition { it.second.sentenceParts().none { part -> part is Term } && it.second.sentenceCalculation.licenceExpiryDate != null }
-    val (recallableSentences, expiredSentences) = findRecallableSentencesAndExpired(eligibleSentences, recordARecallRequest.revocationDate)
+    val (eligibleSentences, initialIneligibleSentences) = sentencesAndTheirGroups.partition { it.second.sentenceParts().none { part -> part is Term } && it.second.sentenceCalculation.licenceExpiryDate != null }
+    val (recallableSentencesWithLed, expiredSentences) = findRecallableSentencesAndExpired(eligibleSentences, recordARecallRequest.revocationDate)
 
-    if (recallableSentences.isEmpty()) {
+    if (recallableSentencesWithLed.isEmpty()) {
       return RecordARecallDecisionResult(
         RecordARecallDecision.NO_RECALLABLE_SENTENCES_FOUND,
       )
     }
+
+    // A 1 day SDS has no LED, so it is in the ineligible list. They could be recallable though so we append here
+    // Include it if it shares the sentence group or NomisCaseId with any of the already chosen recallable sentences
+    val oneDayRecallableSentences = initialIneligibleSentences.filter { (_, sentence) ->
+      isOneDaySentenceWithoutLed(sentence) && sharesRecalledEnvelope(sentence, recallableSentencesWithLed)
+    }
+    val recallableSentences = recallableSentencesWithLed + oneDayRecallableSentences
+    val ineligibleSentences = initialIneligibleSentences.filterNot { oneDayRecallableSentences.contains(it) }
 
     val nomisIds = output.sentences.flatMap { sentence ->
       sentence.sentenceParts().map {
@@ -241,6 +249,30 @@ class RecordARecallDecisionService(
     recallableSentences += expiredSentencesToBeRecalled
 
     return recallableSentences to expiredSentences.filterNot { recallableSentences.contains(it) }
+  }
+
+  private fun isOneDaySentenceWithoutLed(sentence: CalculableSentence): Boolean = sentence.sentenceCalculation.licenceExpiryDate == null &&
+    sentence.sentenceParts().all { it is StandardDeterminateSentence } &&
+    sentence.getLengthInDays() == 1
+
+  private fun sharesRecalledEnvelope(
+    sentence: CalculableSentence,
+    recallableSentences: List<Pair<SentenceGroup, CalculableSentence>>,
+  ): Boolean {
+    // First check: if the passed in sentence matches any SentenceGroup in the recallable sentences list
+    if (recallableSentences.any { it.first.sentences.contains(sentence) }) {
+      return true
+    }
+
+    // Second check: if the passed in sentence matches any NomisCaseId's
+    val recallableCases = recallableSentences.flatMap { nomisCaseIds(it.second) }
+    return nomisCaseIds(sentence).any { recallableCases.contains(it) }
+  }
+
+  private fun nomisCaseIds(sentence: CalculableSentence): List<NomisCaseId> = sentence.sentenceParts().mapNotNull { part ->
+    val externalSentenceId = part.externalSentenceId ?: return@mapNotNull null
+    val caseSequence = part.caseSequence ?: return@mapNotNull null
+    NomisCaseId(externalSentenceId.bookingId, caseSequence)
   }
 
   private fun findUnexpectedRecallTypes(
