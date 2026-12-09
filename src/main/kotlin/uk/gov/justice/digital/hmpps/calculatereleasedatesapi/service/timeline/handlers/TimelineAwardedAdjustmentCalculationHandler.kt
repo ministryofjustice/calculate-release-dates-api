@@ -42,8 +42,8 @@ class TimelineAwardedAdjustmentCalculationHandler(
           return TimelineHandleResult(requiresCalculation = false)
         }
       } else {
-        val latestReleaseSentence = currentSentenceGroup.filterNot { it is Term }.maxByOrNull { it.sentenceCalculation.determinateReleaseDateDefaultedForApplicableSdsLegislation() }
-        val maxReleaseNonTermRelease = latestReleaseSentence?.sentenceCalculation?.determinateReleaseDateDefaultedForApplicableSdsLegislation()
+        val latestReleaseSentence = currentSentenceGroup.filterNot { it is Term }.maxByOrNull { it.sentenceCalculation.adjustedDeterminateReleaseDateDefaultedForApplicableSdsLegislation() }
+        val maxReleaseNonTermRelease = latestReleaseSentence?.sentenceCalculation?.adjustedDeterminateReleaseDateDefaultedForApplicableSdsLegislation()
         if (maxReleaseNonTermRelease != null && maxReleaseNonTermRelease.isAfterOrEqualTo(event.date)) {
           timelineCalculator.setAdjustments(
             currentSentenceGroup,

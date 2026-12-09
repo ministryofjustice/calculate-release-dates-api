@@ -253,8 +253,8 @@ class BookingTimelineService(
   private fun calculateLatestCustodialRelease(timelineTrackingData: TimelineTrackingData) {
     with(timelineTrackingData) {
       if (currentSentenceGroup.isNotEmpty()) {
-        val latestReleaseSentence = currentSentenceGroup.maxBy { it.sentenceCalculation.determinateReleaseDateDefaultedForApplicableSdsLegislation() }
-        val releaseDate = latestReleaseSentence.sentenceCalculation.determinateReleaseDateDefaultedForApplicableSdsLegislation()
+        val latestReleaseSentence = currentSentenceGroup.maxBy { it.sentenceCalculation.adjustedDeterminateReleaseDateDefaultedForApplicableSdsLegislation() }
+        val releaseDate = latestReleaseSentence.sentenceCalculation.adjustedDeterminateReleaseDateDefaultedForApplicableSdsLegislation()
         latestRelease = maxOf(latestReleaseSentence.sentencedAt, workingDayService.previousWorkingDay(releaseDate).date) to latestReleaseSentence
       }
     }

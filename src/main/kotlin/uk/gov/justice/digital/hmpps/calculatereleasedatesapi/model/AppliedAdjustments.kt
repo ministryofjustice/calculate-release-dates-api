@@ -10,7 +10,7 @@ data class AppliedAdjustments(
   companion object {
     fun forInitialRelease(sentence: CalculableSentence): AppliedAdjustments = forInitialRelease(sentence.sentenceCalculation.adjustments)
     fun forInitialRelease(sentenceAdjustments: SentenceAdjustments): AppliedAdjustments = AppliedAdjustments(
-      sentenceAdjustments.awardedDuringCustody - sentenceAdjustments.servedAdaDays,
+      sentenceAdjustments.awardedDuringCustody - sentenceAdjustments.servedAdaDays - sentenceAdjustments.unusedAdaDays,
     )
     fun forErsed(sentence: CalculableSentence): AppliedAdjustments = AppliedAdjustments(
       sentence.sentenceCalculation.adjustments.awardedDuringCustodyPriorToErsZero - sentence.sentenceCalculation.adjustments.servedAdaDaysPriorToErsZero,

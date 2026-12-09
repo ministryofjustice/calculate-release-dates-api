@@ -43,7 +43,7 @@ data class SentenceCalculation(
 
   val adjustedDeterminateReleaseDateAndAwarded: DateAndAwarded
     get() {
-      return DateAndAwarded(adjustedDeterminateReleaseDate, adjustments.awardedDuringCustody - adjustments.servedAdaDays)
+      return DateAndAwarded(adjustedDeterminateReleaseDate, adjustments.awardedDuringCustody - adjustments.servedAdaDays - adjustments.unusedAdaDays)
     }
 
   fun getDateByType(type: ReleaseDateType): LocalDate? = when (type) {
@@ -211,10 +211,10 @@ data class SentenceCalculation(
     // PRRD is already adjusted for FTR56 commencement
     adjustedPostRecallReleaseDate!!
   } else {
-    determinateReleaseDateDefaultedForApplicableSdsLegislation()
+    adjustedDeterminateReleaseDateDefaultedForApplicableSdsLegislation()
   }
 
-  fun determinateReleaseDateDefaultedForApplicableSdsLegislation(): LocalDate {
+  fun adjustedDeterminateReleaseDateDefaultedForApplicableSdsLegislation(): LocalDate {
     val applicableSdsLegislation = applicableSdsLegislation
     return if (applicableSdsLegislation != null && applicableSdsLegislation.earliestApplicableDate != null) {
       applicableSdsLegislation.legislation.applyDefaulting(
