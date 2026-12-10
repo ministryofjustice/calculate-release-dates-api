@@ -22,42 +22,46 @@ class TimelineAwardedAdjustmentCalculationHandler(
       val radas = futureData.restored.filter { it.appliesToSentencesFrom == event.date }
       val radaDays = radas.map { it.numberOfDays }.reduceOrNull { acc, it -> acc + it }?.toLong() ?: 0L
 
-      if (currentSentenceGroup.isEmpty()) {
-        val ftrSentences = licenceSentences.filter { it.recallType?.isFixedTermRecall == true }
-        if (ftrSentences.isNotEmpty() && event.date.isAfterOrEqualTo(timelineTrackingData.returnToCustodyDate!!)) {
-          // We are in FTR time
-          timelineCalculator.setAdjustments(
-            ftrSentences,
-            SentenceAdjustments(
-              awardedAfterDeterminateRelease = adaDays - radaDays,
-            ),
-          )
-        } else if (licenceSentences.none { it.isRecall() }) {
-          // This is a PADA. No calculation required. Set value here to be applied to later sentences.
-          padas += adaDays - radaDays
-          padasPriorToErsZero += if (event.date.isBefore(ersedConfiguration.ersZeroCommencementDate)) adaDays - radaDays else 0
-          return TimelineHandleResult(requiresCalculation = false)
-        } else {
-          // standard recall
-          return TimelineHandleResult(requiresCalculation = false)
-        }
+      // we might have FTR concurrent with other sentences so all FTR before the event date should have the ADAs applied
+      // regardless of whether there are sentences in the current sentence group
+      val ftrSentences = licenceSentences.filter { it.recallType?.isFixedTermRecall == true }
+      val appliedSomeAwardedAfterDeterminateRelease = if (ftrSentences.isNotEmpty() && event.date.isAfterOrEqualTo(timelineTrackingData.returnToCustodyDate!!)) {
+        timelineCalculator.setAdjustments(
+          ftrSentences,
+          SentenceAdjustments(
+            awardedAfterDeterminateRelease = adaDays - radaDays,
+          ),
+        )
+        true
       } else {
-        val latestReleaseSentence = currentSentenceGroup.filterNot { it is Term }.maxByOrNull { it.sentenceCalculation.determinateReleaseDateDefaultedForApplicableSdsLegislation() }
-        val maxReleaseNonTermRelease = latestReleaseSentence?.sentenceCalculation?.determinateReleaseDateDefaultedForApplicableSdsLegislation()
-        if (maxReleaseNonTermRelease != null && maxReleaseNonTermRelease.isAfterOrEqualTo(event.date)) {
-          timelineCalculator.setAdjustments(
-            currentSentenceGroup,
-            SentenceAdjustments(
-              awardedDuringCustody = adaDays - radaDays,
-              awardedDuringCustodyPriorToErsZero = if (event.date.isBefore(ersedConfiguration.ersZeroCommencementDate)) adaDays - radaDays else 0,
-            ),
-          )
-        }
+        false
+      }
+
+      val latestReleaseSentence = currentSentenceGroup.filterNot { it is Term }.maxByOrNull { it.sentenceCalculation.adjustedDeterminateReleaseDateDefaultedForApplicableSdsLegislation() }
+      val maxReleaseNonTermRelease = latestReleaseSentence?.sentenceCalculation?.adjustedDeterminateReleaseDateDefaultedForApplicableSdsLegislation()
+      val appliedSomeAwardedDuringCustody = if (maxReleaseNonTermRelease != null && maxReleaseNonTermRelease.isAfterOrEqualTo(event.date)) {
+        timelineCalculator.setAdjustments(
+          currentSentenceGroup,
+          SentenceAdjustments(
+            awardedDuringCustody = adaDays - radaDays,
+            awardedDuringCustodyPriorToErsZero = if (event.date.isBefore(ersedConfiguration.ersZeroCommencementDate)) adaDays - radaDays else 0,
+          ),
+        )
+        true
+      } else {
+        false
+      }
+
+      if (currentSentenceGroup.isEmpty() && licenceSentences.none { it.isRecall() }) {
+        // This is a PADA. No calculation required. Set value here to be applied to later sentences.
+        padas += adaDays - radaDays
+        padasPriorToErsZero += if (event.date.isBefore(ersedConfiguration.ersZeroCommencementDate)) adaDays - radaDays else 0
       }
 
       futureData.additional -= adas
       futureData.restored -= radas
+
+      return TimelineHandleResult(requiresCalculation = appliedSomeAwardedDuringCustody || appliedSomeAwardedAfterDeterminateRelease)
     }
-    return TimelineHandleResult()
   }
 }

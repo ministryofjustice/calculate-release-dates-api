@@ -1,0 +1,199 @@
+{
+  "booking": {
+    "offender": {
+      "reference": "ABC123",
+      "dateOfBirth": "1990-01-01"
+    },
+    "sentences": [
+      {
+        "offence": {
+          "committedAt": "2026-05-23",
+          "offenceCode": "SE20002"
+        },
+        "duration": {
+          "durationElements": {
+            "MONTHS": 6
+          }
+        },
+        "sentencedAt": "2026-06-04",
+        "identifier": "214f6e3a-6524-3b41-a0a8-ff1345aa3ead",
+        "recall": {
+          "recallType": "FIXED_TERM_RECALL_56",
+          "revocationDate": "2026-10-05",
+          "returnToCustodyDate": "2026-10-06"
+        },
+        "releaseArrangements": {
+          "sdsEarlyReleaseExclusions": [
+            "DOMESTIC_ABUSE"
+          ],
+          "isSDSPlus": false,
+          "isSDSPlusEligibleSentenceTypeLengthAndOffence": false,
+          "isSection250": false
+        }
+      },
+      {
+        "offence": {
+          "committedAt": "2026-05-22",
+          "offenceCode": "SE20002"
+        },
+        "duration": {
+          "durationElements": {
+            "MONTHS": 6
+          }
+        },
+        "sentencedAt": "2026-06-04",
+        "identifier": "da7b080b-5b55-3a45-95b8-0a8575095a1d",
+        "recall": {
+          "recallType": "FIXED_TERM_RECALL_56",
+          "revocationDate": "2026-10-05",
+          "returnToCustodyDate": "2026-10-06"
+        },
+        "releaseArrangements": {
+          "sdsEarlyReleaseExclusions": [
+            "DOMESTIC_ABUSE"
+          ],
+          "isSDSPlus": false,
+          "isSDSPlusEligibleSentenceTypeLengthAndOffence": false,
+          "isSection250": false
+        }
+      },
+      {
+        "offence": {
+          "committedAt": "2026-05-22",
+          "offenceCode": "PH97004"
+        },
+        "duration": {
+          "durationElements": {
+            "MONTHS": 3
+          }
+        },
+        "sentencedAt": "2026-06-04",
+        "identifier": "06606f38-e243-3b0c-a658-2bc45708509f",
+        "recall": {
+          "recallType": "FIXED_TERM_RECALL_56",
+          "revocationDate": "2026-10-05",
+          "returnToCustodyDate": "2026-10-06"
+        },
+        "releaseArrangements": {
+          "isSDSPlus": false,
+          "isSDSPlusEligibleSentenceTypeLengthAndOffence": false,
+          "sdsEarlyReleaseExclusions": [],
+          "isSection250": false
+        }
+      },
+      {
+        "offence": {
+          "committedAt": "2026-05-23",
+          "offenceCode": "SE20002"
+        },
+        "duration": {
+          "durationElements": {
+            "MONTHS": 6
+          }
+        },
+        "sentencedAt": "2026-06-04",
+        "identifier": "26aa3265-b504-33e4-a2d8-912a653a47e0",
+        "consecutiveSentenceUUIDs": [
+          "da7b080b-5b55-3a45-95b8-0a8575095a1d"
+        ],
+        "recall": {
+          "recallType": "FIXED_TERM_RECALL_56",
+          "revocationDate": "2026-10-05",
+          "returnToCustodyDate": "2026-10-06"
+        },
+        "releaseArrangements": {
+          "sdsEarlyReleaseExclusions": [
+            "DOMESTIC_ABUSE"
+          ],
+          "isSDSPlus": false,
+          "isSDSPlusEligibleSentenceTypeLengthAndOffence": false,
+          "isSection250": false
+        }
+      },
+      {
+        "offence": {
+          "committedAt": "2026-10-06",
+          "offenceCode": "SE20002"
+        },
+        "duration": {
+          "durationElements": {
+            "WEEKS": 8
+          }
+        },
+        "sentencedAt": "2026-10-07",
+        "identifier": "ca4add72-95c2-337b-a0c3-0ccbef4ad02f",
+        "releaseArrangements": {
+          "sdsEarlyReleaseExclusions": [
+            "DOMESTIC_ABUSE"
+          ],
+          "isSDSPlus": false,
+          "isSDSPlusEligibleSentenceTypeLengthAndOffence": false,
+          "isSection250": false
+        }
+      },
+      {
+        "offence": {
+          "committedAt": "2026-03-20",
+          "offenceCode": "CD98067"
+        },
+        "duration": {
+          "durationElements": {
+            "WEEKS": 2
+          }
+        },
+        "sentencedAt": "2026-11-03",
+        "identifier": "62b56e61-6907-3829-935a-2b3315cc4e89",
+        "releaseArrangements": {
+          "isSDSPlus": false,
+          "isSDSPlusEligibleSentenceTypeLengthAndOffence": false,
+          "sdsEarlyReleaseExclusions": [],
+          "isSection250": false
+        }
+      }
+    ],
+    "adjustments": {
+      "ADDITIONAL_DAYS_AWARDED": [
+        {
+          "appliesToSentencesFrom": "2026-10-15",
+          "numberOfDays": 34,
+          "fromDate": "2026-10-15"
+        },
+        {
+          "appliesToSentencesFrom": "2026-10-26",
+          "numberOfDays": 40,
+          "fromDate": "2026-10-26"
+        },
+        {
+          "appliesToSentencesFrom": "2026-11-09",
+          "numberOfDays": 21,
+          "fromDate": "2026-11-09"
+        }
+      ]
+    },
+    "returnToCustodyDate": "2026-10-06",
+    "externalMovements": [
+      {
+        "movementDate": "2026-10-07",
+        "movementReason": "REMAND",
+        "direction": "IN"
+      },
+      {
+        "movementDate": "2026-06-04",
+        "movementReason": "SENTENCE",
+        "direction": "IN"
+      },
+      {
+        "movementDate": "2026-10-01",
+        "movementReason": "CRD",
+        "direction": "OUT"
+      }
+    ]
+  },
+  "userInputs": {
+    "useOffenceIndicators": true
+  },
+  "params": "sds-progression-model-october",
+  "featureToggles": {
+    "adultHdcSuspended": true
+  }
+}
