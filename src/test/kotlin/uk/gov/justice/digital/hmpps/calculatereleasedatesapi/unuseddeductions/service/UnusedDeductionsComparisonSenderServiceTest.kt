@@ -72,7 +72,7 @@ class UnusedDeductionsComparisonSenderServiceTest {
   @Test
   fun `all prisons run tags each message with its establishment and totals the prisoners`() {
     givenComparison()
-    whenever(prisonService.getAgenciesByType("INST")).thenReturn(listOf("MDI", "LEI").map { Agency(it, it) })
+    whenever(prisonService.getPrisonNames()).thenReturn(listOf("MDI", "LEI").map { Agency(it, it) })
     whenever(prisonService.getCalculablePrisonerByPrison("MDI")).thenReturn(listOf(prisoner("A1"), prisoner("B2")))
     whenever(prisonService.getCalculablePrisonerByPrison("LEI")).thenReturn(listOf(prisoner("C3")))
 
@@ -86,7 +86,7 @@ class UnusedDeductionsComparisonSenderServiceTest {
   @Test
   fun `all prisons run skips a prison unknown to prison api and carries on`() {
     givenComparison()
-    whenever(prisonService.getAgenciesByType("INST")).thenReturn(listOf("AKI", "LEI").map { Agency(it, it) })
+    whenever(prisonService.getPrisonNames()).thenReturn(listOf("AKI", "LEI").map { Agency(it, it) })
     whenever(prisonService.getCalculablePrisonerByPrison("AKI")).thenThrow(
       WebClientResponseException.create(HttpStatus.NOT_FOUND.value(), "Not Found", org.springframework.http.HttpHeaders.EMPTY, ByteArray(0), null),
     )
@@ -102,7 +102,7 @@ class UnusedDeductionsComparisonSenderServiceTest {
   @Test
   fun `all prisons run still fails on other prison api errors`() {
     givenComparison()
-    whenever(prisonService.getAgenciesByType("INST")).thenReturn(listOf("MDI").map { Agency(it, it) })
+    whenever(prisonService.getPrisonNames()).thenReturn(listOf("MDI").map { Agency(it, it) })
     whenever(prisonService.getCalculablePrisonerByPrison("MDI")).thenThrow(
       WebClientResponseException.create(HttpStatus.INTERNAL_SERVER_ERROR.value(), "Boom", org.springframework.http.HttpHeaders.EMPTY, ByteArray(0), null),
     )

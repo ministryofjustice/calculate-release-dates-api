@@ -11,9 +11,9 @@ import uk.gov.justice.digital.hmpps.calculatereleasedatesapi.enumerations.Releas
 import uk.gov.justice.digital.hmpps.calculatereleasedatesapi.enumerations.ReleaseDateType.HDCED
 import uk.gov.justice.digital.hmpps.calculatereleasedatesapi.enumerations.ReleaseDateType.SLED
 import uk.gov.justice.digital.hmpps.calculatereleasedatesapi.integration.IntegrationTestBase
+import uk.gov.justice.digital.hmpps.calculatereleasedatesapi.integration.wiremock.MockAgencyRegisterApiClient
 import uk.gov.justice.digital.hmpps.calculatereleasedatesapi.integration.wiremock.MockManageOffencesClient
 import uk.gov.justice.digital.hmpps.calculatereleasedatesapi.integration.wiremock.MockPrisonService
-import uk.gov.justice.digital.hmpps.calculatereleasedatesapi.model.Agency
 import uk.gov.justice.digital.hmpps.calculatereleasedatesapi.model.CalculationRequestModel
 import uk.gov.justice.digital.hmpps.calculatereleasedatesapi.model.CalculationUserInputs
 import uk.gov.justice.digital.hmpps.calculatereleasedatesapi.model.NomisCalculationReason
@@ -25,7 +25,8 @@ import java.time.LocalDate
 
 @SpringBootTest(webEnvironment = RANDOM_PORT, properties = ["feature-toggles.apply-post-recall-repeal-rules=false"])
 @Sql(scripts = ["classpath:/test_data/reset-base-data.sql"])
-class SentenceLevelDatesAreStoredAlongsideACalculationIntTest(private val mockPrisonService: MockPrisonService, private val mockManageOffencesClient: MockManageOffencesClient) : IntegrationTestBase() {
+@Suppress("SpringJavaInjectionPointsAutowiringInspection")
+class SentenceLevelDatesAreStoredAlongsideACalculationIntTest(private val mockPrisonService: MockPrisonService, private val mockManageOffencesClient: MockManageOffencesClient, private val mockAgencyRegisterApiClient: MockAgencyRegisterApiClient) : IntegrationTestBase() {
   @Autowired
   lateinit var calculationRequestSentenceRepository: CalculationRequestSentenceRepository
 
@@ -34,12 +35,8 @@ class SentenceLevelDatesAreStoredAlongsideACalculationIntTest(private val mockPr
 
   @BeforeEach
   fun setUp() {
-    mockPrisonService.withInstAgencies(
-      listOf(
-        Agency("ABC", "prison ABC"),
-        Agency("HDC4P", "prison HDC4P"),
-      ),
-    )
+    mockAgencyRegisterApiClient.stubPrison("ABC", "prison ABC")
+    mockAgencyRegisterApiClient.stubPrison("HDC4P", "prison HDC4P")
     mockPrisonService.withNomisCalculationReasons(
       listOf(
         NomisCalculationReason("NEW", "New Sentence"),

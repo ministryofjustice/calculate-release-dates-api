@@ -74,7 +74,7 @@ class HistoricCalculationsServiceTest {
   @BeforeEach
   fun beforeEach() {
     val agencies = listOf(Agency("KTI", "HMP KENNET"), Agency("CDI", "Chelmsford (HMP)"))
-    whenever(prisonService.getAgenciesByType("INST")).thenReturn(agencies)
+    whenever(prisonService.getPrisonNames()).thenReturn(agencies)
   }
 
   @Test

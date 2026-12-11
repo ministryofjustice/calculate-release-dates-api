@@ -55,7 +55,7 @@ class LatestCalculationService(
         .orElse(listOf())
         .plus(prisonerCalculation.calculatedByUserId)
         .map { it.uppercase() }.toSet()
-      val prisonDetails = if (sameCalc) prisonService.getAgenciesByType("INST") else emptyList()
+      val prisonDetails = if (sameCalc) prisonService.getPrisonNames() else emptyList()
       val nomisReasons = if (!sameCalc) prisonService.getNOMISCalcReasons() else emptyList()
       val userDetails = manageUsersApiClient.getUsersByUsernames(requiredUsersNames)
       val metaData = LatestCalcMetaData(prisonDetails, userDetails ?: emptyMap(), nomisReasons)
@@ -133,7 +133,7 @@ class LatestCalculationService(
       val anyCrdsCalcs = nomisCalculationsToCrdsCalculations.any { (_, crdsCalc) -> crdsCalc != null }
       val anyNomisCalcs = nomisCalculationsToCrdsCalculations.any { (_, crdsCalc) -> crdsCalc == null }
 
-      val prisonDetails = if (anyCrdsCalcs) prisonService.getAgenciesByType("INST") else emptyList()
+      val prisonDetails = if (anyCrdsCalcs) prisonService.getPrisonNames() else emptyList()
       val nomisReasons = if (anyNomisCalcs) prisonService.getNOMISCalcReasons() else emptyList()
 
       val userDetails = manageUsersApiClient.getUsersByUsernames(requiredUsersNames)

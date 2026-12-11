@@ -65,7 +65,7 @@ manage-users:
   api:
     url: http://localhost:8337
 
-prison-register:
+agency-register:
   api:
     url: http://localhost:8338
 

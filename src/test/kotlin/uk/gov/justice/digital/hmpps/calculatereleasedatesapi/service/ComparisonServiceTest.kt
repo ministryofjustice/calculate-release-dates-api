@@ -144,7 +144,7 @@ class ComparisonServiceTest {
   }
 
   @Test
-  fun `A single prison is checked against prison-register before the comparison is created`() {
+  fun `A single prison is checked against agency-register before the comparison is created`() {
     whenever(comparisonRepository.save(any<Comparison>())).thenReturn(aComparison())
 
     comparisonService.create(ComparisonInput(emptyMap(), prison = "ABC"), "")
@@ -467,7 +467,7 @@ class ComparisonServiceTest {
     whenever(calculationOutcomeRepository.findForComparisonAndReleaseDatesMismatch(any())).thenReturn(
       calculationOutcomes,
     )
-    whenever(prisonService.getAgenciesByType("INST")).thenReturn(
+    whenever(prisonService.getPrisonNames()).thenReturn(
       listOf(
         Agency("AYI", "Aylesbury (HMP)"),
         Agency("BMI", "Birmingham (HMP)"),

@@ -6,15 +6,15 @@ import org.springframework.http.HttpStatus
 import org.springframework.stereotype.Service
 import org.springframework.web.reactive.function.client.WebClientRequestException
 import org.springframework.web.reactive.function.client.WebClientResponseException
-import uk.gov.justice.digital.hmpps.calculatereleasedatesapi.client.PrisonRegisterApiClient
+import uk.gov.justice.digital.hmpps.calculatereleasedatesapi.client.AgencyRegisterApiClient
 import uk.gov.justice.digital.hmpps.calculatereleasedatesapi.exceptions.CrdWebException
 import uk.gov.justice.digital.hmpps.calculatereleasedatesapi.exceptions.MaxRetryAchievedException
-import uk.gov.justice.digital.hmpps.calculatereleasedatesapi.model.external.PrisonRegisterPrison
+import uk.gov.justice.digital.hmpps.calculatereleasedatesapi.model.external.AgencyRegisterPrison
 
 @Service
 class EligiblePrisonsService(
   private val prisonService: PrisonService,
-  private val prisonRegisterApiClient: PrisonRegisterApiClient,
+  private val agencyRegisterApiClient: AgencyRegisterApiClient,
 ) {
 
   fun eligibleCaseloadPrisons(): EligiblePrisons {
@@ -25,7 +25,7 @@ class EligiblePrisonsService(
         EligiblePrisons(caseload = caseload, eligible = eligible, inactive = inactive, registerAvailable = true)
       }
       is ActivePrisonsLookup.Unavailable -> {
-        log.warn("prison-register unavailable, falling back to the unfiltered caseload", lookup.cause)
+        log.warn("agency-register unavailable, falling back to the unfiltered caseload", lookup.cause)
         EligiblePrisons(caseload = caseload, eligible = caseload, inactive = emptyList(), registerAvailable = false)
       }
     }
@@ -33,10 +33,10 @@ class EligiblePrisonsService(
 
   fun checkPrisonCanBeCompared(prisonId: String) {
     val prison = try {
-      prisonRegisterApiClient.getPrison(prisonId)
+      agencyRegisterApiClient.getPrison(prisonId)
     } catch (e: Exception) {
       if (isRegisterUnavailable(e)) {
-        log.warn("prison-register unavailable, not validating prison $prisonId before bulk comparison", e)
+        log.warn("agency-register unavailable, not validating prison $prisonId before bulk comparison", e)
         return
       }
       throw e
@@ -49,9 +49,9 @@ class EligiblePrisonsService(
 
   fun activePrisons(): ActivePrisonsLookup = try {
     ActivePrisonsLookup.Found(
-      prisonRegisterApiClient.getActivePrisons()
-        .filter(PrisonRegisterPrison::active)
-        .map(PrisonRegisterPrison::prisonId)
+      agencyRegisterApiClient.getActivePrisons()
+        .filter(AgencyRegisterPrison::active)
+        .map(AgencyRegisterPrison::prisonId)
         .toSet(),
     )
   } catch (e: Exception) {

@@ -10,10 +10,8 @@ import org.springframework.test.web.reactive.server.expectBody
 import uk.gov.justice.digital.hmpps.calculatereleasedatesapi.dbhelper.TestTransactionalService
 import uk.gov.justice.digital.hmpps.calculatereleasedatesapi.integration.SqsIntegrationTestBase
 import uk.gov.justice.digital.hmpps.calculatereleasedatesapi.integration.wiremock.MockManageOffencesClient
-import uk.gov.justice.digital.hmpps.calculatereleasedatesapi.integration.wiremock.MockPrisonService
 import uk.gov.justice.digital.hmpps.calculatereleasedatesapi.manageoffencesapi.model.PcscMarkers
 import uk.gov.justice.digital.hmpps.calculatereleasedatesapi.manageoffencesapi.model.SdsOffenceDetails
-import uk.gov.justice.digital.hmpps.calculatereleasedatesapi.model.Agency
 import uk.gov.justice.digital.hmpps.calculatereleasedatesapi.model.DeletedBulkComparisonsResult
 import uk.gov.justice.digital.hmpps.calculatereleasedatesapi.repository.ComparisonPersonRepository
 import uk.gov.justice.digital.hmpps.calculatereleasedatesapi.repository.ComparisonRepository
@@ -21,7 +19,7 @@ import uk.gov.justice.digital.hmpps.calculatereleasedatesapi.util.businessDaysAg
 import java.time.LocalDate
 
 @Sql(scripts = ["classpath:/test_data/reset-base-data.sql", "classpath:/test_data/load-base-data.sql"])
-class DeleteOldBulkComparisonIntTest(private val mockManageOffencesClient: MockManageOffencesClient, private val mockPrisonService: MockPrisonService) : SqsIntegrationTestBase() {
+class DeleteOldBulkComparisonIntTest(private val mockManageOffencesClient: MockManageOffencesClient) : SqsIntegrationTestBase() {
 
   @Autowired
   lateinit var comparisonPersonRepository: ComparisonPersonRepository
@@ -48,11 +46,6 @@ class DeleteOldBulkComparisonIntTest(private val mockManageOffencesClient: MockM
         earlyReleaseExclusions = emptyList(),
       ),
       offences = "CD79009,TR68132",
-    )
-    mockPrisonService.withInstAgencies(
-      listOf(
-        Agency("PRIS", "prison PRIS"),
-      ),
     )
   }
 

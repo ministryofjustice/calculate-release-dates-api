@@ -9,15 +9,15 @@ import org.mockito.kotlin.mock
 import org.mockito.kotlin.whenever
 import org.springframework.http.HttpStatus
 import org.springframework.web.reactive.function.client.WebClientResponseException
-import uk.gov.justice.digital.hmpps.calculatereleasedatesapi.client.PrisonRegisterApiClient
+import uk.gov.justice.digital.hmpps.calculatereleasedatesapi.client.AgencyRegisterApiClient
 import uk.gov.justice.digital.hmpps.calculatereleasedatesapi.exceptions.CrdWebException
 import uk.gov.justice.digital.hmpps.calculatereleasedatesapi.exceptions.MaxRetryAchievedException
-import uk.gov.justice.digital.hmpps.calculatereleasedatesapi.model.external.PrisonRegisterPrison
+import uk.gov.justice.digital.hmpps.calculatereleasedatesapi.model.external.AgencyRegisterPrison
 
 class EligiblePrisonsServiceTest {
   private val prisonService: PrisonService = mock()
-  private val prisonRegisterApiClient: PrisonRegisterApiClient = mock()
-  private val service = EligiblePrisonsService(prisonService, prisonRegisterApiClient)
+  private val agencyRegisterApiClient: AgencyRegisterApiClient = mock()
+  private val service = EligiblePrisonsService(prisonService, agencyRegisterApiClient)
 
   @Nested
   inner class EligibleCaseloadPrisons {
@@ -25,7 +25,7 @@ class EligiblePrisonsServiceTest {
     @Test
     fun `bulk all is the caseload intersected with active register prisons`() {
       whenever(prisonService.getCurrentUserPrisonsList()).thenReturn(listOf("MDI", "LEI", "DAI"))
-      whenever(prisonRegisterApiClient.getActivePrisons()).thenReturn(listOf(prison("MDI"), prison("LEI"), prison("BXI")))
+      whenever(agencyRegisterApiClient.getActivePrisons()).thenReturn(listOf(prison("MDI"), prison("LEI"), prison("BXI")))
 
       val result = service.eligibleCaseloadPrisons()
 
@@ -38,7 +38,7 @@ class EligiblePrisonsServiceTest {
     @Test
     fun `an empty register answer is authoritative and does not fall back to the caseload`() {
       whenever(prisonService.getCurrentUserPrisonsList()).thenReturn(listOf("MDI", "LEI"))
-      whenever(prisonRegisterApiClient.getActivePrisons()).thenReturn(emptyList())
+      whenever(agencyRegisterApiClient.getActivePrisons()).thenReturn(emptyList())
 
       val result = service.eligibleCaseloadPrisons()
 
@@ -50,7 +50,7 @@ class EligiblePrisonsServiceTest {
     @Test
     fun `an unavailable register falls back to the whole caseload`() {
       whenever(prisonService.getCurrentUserPrisonsList()).thenReturn(listOf("MDI", "DAI"))
-      whenever(prisonRegisterApiClient.getActivePrisons()).thenThrow(MaxRetryAchievedException("Max retries - getActivePrisons()"))
+      whenever(agencyRegisterApiClient.getActivePrisons()).thenThrow(MaxRetryAchievedException("Max retries - getActivePrisons()"))
 
       val result = service.eligibleCaseloadPrisons()
 
@@ -62,7 +62,7 @@ class EligiblePrisonsServiceTest {
     @Test
     fun `an auth failure from the register is not treated as unavailable`() {
       whenever(prisonService.getCurrentUserPrisonsList()).thenReturn(listOf("MDI"))
-      whenever(prisonRegisterApiClient.getActivePrisons()).thenThrow(WebClientResponseException(403, "Forbidden", null, null, null))
+      whenever(agencyRegisterApiClient.getActivePrisons()).thenThrow(WebClientResponseException(403, "Forbidden", null, null, null))
 
       assertThatThrownBy { service.eligibleCaseloadPrisons() }.isInstanceOf(WebClientResponseException::class.java)
     }
@@ -70,7 +70,7 @@ class EligiblePrisonsServiceTest {
     @Test
     fun `inactive entries in the register response are ignored`() {
       whenever(prisonService.getCurrentUserPrisonsList()).thenReturn(listOf("MDI", "DAI"))
-      whenever(prisonRegisterApiClient.getActivePrisons()).thenReturn(listOf(prison("MDI"), prison("DAI", active = false)))
+      whenever(agencyRegisterApiClient.getActivePrisons()).thenReturn(listOf(prison("MDI"), prison("DAI", active = false)))
 
       assertThat(service.eligibleCaseloadPrisons().eligible).containsExactly("MDI")
     }
@@ -81,14 +81,14 @@ class EligiblePrisonsServiceTest {
 
     @Test
     fun `an active prison is allowed`() {
-      whenever(prisonRegisterApiClient.getPrison("MDI")).thenReturn(prison("MDI"))
+      whenever(agencyRegisterApiClient.getPrison("MDI")).thenReturn(prison("MDI"))
 
       assertThatCode { service.checkPrisonCanBeCompared("MDI") }.doesNotThrowAnyException()
     }
 
     @Test
     fun `an inactive prison is rejected with a 400`() {
-      whenever(prisonRegisterApiClient.getPrison("DAI")).thenReturn(prison("DAI", active = false))
+      whenever(agencyRegisterApiClient.getPrison("DAI")).thenReturn(prison("DAI", active = false))
 
       assertThatThrownBy { service.checkPrisonCanBeCompared("DAI") }
         .isInstanceOf(CrdWebException::class.java)
@@ -98,7 +98,7 @@ class EligiblePrisonsServiceTest {
 
     @Test
     fun `an unknown prison is rejected with a 400 and a different code`() {
-      whenever(prisonRegisterApiClient.getPrison("ZZZ")).thenReturn(null)
+      whenever(agencyRegisterApiClient.getPrison("ZZZ")).thenReturn(null)
 
       assertThatThrownBy { service.checkPrisonCanBeCompared("ZZZ") }
         .isInstanceOf(CrdWebException::class.java)
@@ -107,11 +107,11 @@ class EligiblePrisonsServiceTest {
 
     @Test
     fun `an unavailable register lets the request through`() {
-      whenever(prisonRegisterApiClient.getPrison("MDI")).thenThrow(MaxRetryAchievedException("Max retries - getPrison(MDI)"))
+      whenever(agencyRegisterApiClient.getPrison("MDI")).thenThrow(MaxRetryAchievedException("Max retries - getPrison(MDI)"))
 
       assertThatCode { service.checkPrisonCanBeCompared("MDI") }.doesNotThrowAnyException()
     }
   }
 
-  private fun prison(id: String, active: Boolean = true) = PrisonRegisterPrison(prisonId = id, prisonName = "$id prison", active = active)
+  private fun prison(id: String, active: Boolean = true) = AgencyRegisterPrison(prisonId = id, prisonName = "$id prison", active = active)
 }

@@ -25,7 +25,7 @@ import java.time.format.DateTimeFormatter
 import java.util.UUID
 import kotlin.time.Duration.Companion.seconds
 
-@SpringBootTest(webEnvironment = RANDOM_PORT, properties = ["crds.listeners.process=SQS", "crds.listeners.concurrency=5"])
+@SpringBootTest(webEnvironment = RANDOM_PORT, properties = ["crds.listeners.process=SQS", "crds.listeners.concurrency=5", "feature-toggles.use-agency-register-for-prison-names=true"])
 @ActiveProfiles("sqs-test")
 class SqsIntegrationTestBase : IntegrationTestBase() {
 
