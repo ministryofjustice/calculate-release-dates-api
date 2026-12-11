@@ -9,6 +9,7 @@ import org.mockito.kotlin.never
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.verifyNoMoreInteractions
 import org.mockito.kotlin.whenever
+import uk.gov.justice.digital.hmpps.calculatereleasedatesapi.client.AgencyRegisterApiClient
 import uk.gov.justice.digital.hmpps.calculatereleasedatesapi.config.FeatureToggles
 import uk.gov.justice.digital.hmpps.calculatereleasedatesapi.entity.LegacyCalculationReason
 import uk.gov.justice.digital.hmpps.calculatereleasedatesapi.entity.LegacySentenceCalculation
@@ -25,6 +26,7 @@ import uk.gov.justice.digital.hmpps.calculatereleasedatesapi.model.RestResponseP
 import uk.gov.justice.digital.hmpps.calculatereleasedatesapi.model.SDSEarlyReleaseExclusionType
 import uk.gov.justice.digital.hmpps.calculatereleasedatesapi.model.SentenceAndOffenceWithReleaseArrangements
 import uk.gov.justice.digital.hmpps.calculatereleasedatesapi.model.SentenceCalculationSummary
+import uk.gov.justice.digital.hmpps.calculatereleasedatesapi.model.external.AgencyRegisterPrison
 import uk.gov.justice.digital.hmpps.calculatereleasedatesapi.model.external.OffenderOffence
 import uk.gov.justice.digital.hmpps.calculatereleasedatesapi.model.external.PrisonApiSentenceAndOffences
 import uk.gov.justice.digital.hmpps.calculatereleasedatesapi.model.external.PrisonerDetails
@@ -40,6 +42,7 @@ class PrisonServiceTest {
   private val releaseArrangementLookupService = mock<ReleaseArrangementLookupService>()
   private val legacyCalculationReasonRepository = mock<LegacyCalculationReasonRepository>()
   private val legacySentenceCalculationRepository = mock<LegacySentenceCalculationRepository>()
+  private val agencyRegisterApiClient = mock<AgencyRegisterApiClient>()
 
   @Test
   fun `getCurrentUserPrisonsList should exclude prisons where the establishment is KTI`() {
@@ -70,12 +73,22 @@ class PrisonServiceTest {
   }
 
   @Test
-  fun `should get agencies by type`() {
+  fun `should get prison name using agencies by type INST when feature toggle is off`() {
     val prisonApiAgencies = listOf(Agency("LWI", "Lewes (HMP)"), Agency("RSI", "Risley (HMP)"))
     whenever(prisonApiClient.getAgenciesByType("INST")).thenReturn(prisonApiAgencies)
-    val returnedAgencies = getPrisonService().getAgenciesByType("INST")
+    val returnedAgencies = getPrisonService(FeatureToggles(useAgencyRegisterForPrisonNames = false)).getPrisonNames()
 
     assertThat(returnedAgencies).isEqualTo(prisonApiAgencies)
+  }
+
+  @Test
+  fun `should get prison name using agency register when feature toggle is on`() {
+    val expected = listOf(Agency("LWI", "Lewes (HMP)"), Agency("RSI", "Risley (HMP)"))
+    val agencyRegisterPrisons = listOf(AgencyRegisterPrison("LWI", "Lewes (HMP)", true), AgencyRegisterPrison("RSI", "Risley (HMP)", true))
+    whenever(agencyRegisterApiClient.getActivePrisons()).thenReturn(agencyRegisterPrisons)
+    val returnedAgencies = getPrisonService(FeatureToggles(useAgencyRegisterForPrisonNames = true)).getPrisonNames()
+
+    assertThat(returnedAgencies).isEqualTo(expected)
   }
 
   @Test
@@ -484,7 +497,7 @@ class PrisonServiceTest {
     assertThat(getPrisonService().getEarliestSentenceDate(1)).isNull()
   }
 
-  private fun getPrisonService(featureToggles: FeatureToggles = FeatureToggles()) = PrisonService(prisonApiClient, releaseArrangementLookupService, legacyCalculationReasonRepository, legacySentenceCalculationRepository, featureToggles)
+  private fun getPrisonService(featureToggles: FeatureToggles = FeatureToggles()) = PrisonService(prisonApiClient, releaseArrangementLookupService, legacyCalculationReasonRepository, legacySentenceCalculationRepository, agencyRegisterApiClient, featureToggles)
 
   companion object {
 

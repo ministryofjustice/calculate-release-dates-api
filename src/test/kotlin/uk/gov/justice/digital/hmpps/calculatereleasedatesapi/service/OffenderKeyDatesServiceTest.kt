@@ -62,7 +62,7 @@ open class OffenderKeyDatesServiceTest {
       manageUsersApiClient,
     )
     val agencies = listOf(Agency("BXI", "Brixton (HMP)"))
-    whenever(prisonService.getAgenciesByType("INST")).thenReturn(agencies)
+    whenever(prisonService.getPrisonNames()).thenReturn(agencies)
   }
 
   private val now = LocalDateTime.now()

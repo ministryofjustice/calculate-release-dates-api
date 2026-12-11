@@ -120,7 +120,7 @@ open class DetailedCalculationResultsService(
     calculationRequest: CalculationRequest,
   ): CalculationContext {
     val calculatedAtPrisonDescription: String? = if (calculationRequest.prisonerLocation != null) {
-      prisonService.getAgenciesByType("INST").firstOrNull { it.agencyId == calculationRequest.prisonerLocation }?.description ?: calculationRequest.prisonerLocation
+      prisonService.getPrisonNames().firstOrNull { it.agencyId == calculationRequest.prisonerLocation }?.description ?: calculationRequest.prisonerLocation
     } else {
       null
     }

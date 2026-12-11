@@ -8,24 +8,24 @@ import org.springframework.stereotype.Component
 import org.springframework.web.reactive.function.client.WebClient
 import org.springframework.web.reactive.function.client.WebClientResponseException
 import reactor.core.publisher.Mono
-import uk.gov.justice.digital.hmpps.calculatereleasedatesapi.model.external.PrisonRegisterPrison
+import uk.gov.justice.digital.hmpps.calculatereleasedatesapi.model.external.AgencyRegisterPrison
 
 @Component
-class PrisonRegisterApiClient(@param:Qualifier("prisonRegisterApiWebClient") private val webClient: WebClient) {
+class AgencyRegisterApiClient(@param:Qualifier("agencyRegisterApiWebClient") private val webClient: WebClient) {
 
   private inline fun <reified T : Any> typeReference() = object : ParameterizedTypeReference<T>() {}
 
-  fun getActivePrisons(): List<PrisonRegisterPrison> = webClient.get()
+  fun getActivePrisons(): List<AgencyRegisterPrison> = webClient.get()
     .uri("/prisons/search?active=true")
     .retrieve()
-    .bodyToMono(typeReference<List<PrisonRegisterPrison>>())
+    .bodyToMono(typeReference<List<AgencyRegisterPrison>>())
     .loggingRetry(log, "getActivePrisons()")
     .block()!!
 
-  fun getPrison(prisonId: String): PrisonRegisterPrison? = webClient.get()
+  fun getPrison(prisonId: String): AgencyRegisterPrison? = webClient.get()
     .uri("/prisons/id/{prisonId}", prisonId)
     .retrieve()
-    .bodyToMono(PrisonRegisterPrison::class.java)
+    .bodyToMono(AgencyRegisterPrison::class.java)
     .onErrorResume(WebClientResponseException.NotFound::class.java) { Mono.empty() }
     .loggingRetry(log, "getPrison($prisonId)")
     .block()

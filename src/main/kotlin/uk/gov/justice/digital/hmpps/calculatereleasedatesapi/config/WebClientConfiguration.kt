@@ -20,7 +20,7 @@ class WebClientConfiguration(
   @Value("\${manage-offences.api.url}") private val manageOffencesApiUrl: String,
   @Value("\${nomis-sync-mapping.api.url}") private val nomisSyncMappingApiUrl: String,
   @Value("\${manage-users.api.url}") private val manageUsersApiUrl: String,
-  @Value("\${prison-register.api.url}") private val prisonRegisterApiUrl: String,
+  @Value("\${agency-register.api.url}") private val agencyRegisterApiUrl: String,
 ) {
 
   /*
@@ -54,7 +54,7 @@ class WebClientConfiguration(
   fun oauthApiHealthWebClient(builder: WebClient.Builder): WebClient = builder.baseUrl(oauthApiUrl).build()
 
   @Bean
-  fun prisonRegisterApiWebClient(builder: WebClient.Builder): WebClient = builder.baseUrl(prisonRegisterApiUrl).build()
+  fun agencyRegisterApiWebClient(builder: WebClient.Builder): WebClient = builder.baseUrl(agencyRegisterApiUrl).build()
 
   @Bean
   fun bankHolidayApiWebClient(builder: WebClient.Builder): WebClient = builder.baseUrl(bankHolidayApiUrl).build()

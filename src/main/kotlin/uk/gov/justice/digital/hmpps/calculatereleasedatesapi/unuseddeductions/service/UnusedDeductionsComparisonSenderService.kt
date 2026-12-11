@@ -35,7 +35,7 @@ class UnusedDeductionsComparisonSenderService(
   fun processAllPrisons(comparisonId: Long, token: String) {
     run(comparisonId, token) {
       var count = 0L
-      prisonService.getAgenciesByType("INST").map { it.agencyId }.forEach { prison ->
+      prisonService.getPrisonNames().map { it.agencyId }.forEach { prison ->
         val prisoners = try {
           prisonService.getCalculablePrisonerByPrison(prison).map { it.prisonerNumber }
         } catch (e: WebClientResponseException.NotFound) {

@@ -10,10 +10,10 @@ import org.springframework.http.MediaType
 import uk.gov.justice.digital.hmpps.calculatereleasedatesapi.entity.CalculationType
 import uk.gov.justice.digital.hmpps.calculatereleasedatesapi.enumerations.ReleaseDateType
 import uk.gov.justice.digital.hmpps.calculatereleasedatesapi.integration.IntegrationTestBase
+import uk.gov.justice.digital.hmpps.calculatereleasedatesapi.integration.wiremock.MockAgencyRegisterApiClient
 import uk.gov.justice.digital.hmpps.calculatereleasedatesapi.integration.wiremock.MockManageUsersClient
 import uk.gov.justice.digital.hmpps.calculatereleasedatesapi.integration.wiremock.MockPrisonService
 import uk.gov.justice.digital.hmpps.calculatereleasedatesapi.manageusersapi.model.PrisonUserBasicDetails
-import uk.gov.justice.digital.hmpps.calculatereleasedatesapi.model.Agency
 import uk.gov.justice.digital.hmpps.calculatereleasedatesapi.model.CalculatedReleaseDates
 import uk.gov.justice.digital.hmpps.calculatereleasedatesapi.model.CalculationSource
 import uk.gov.justice.digital.hmpps.calculatereleasedatesapi.model.DetailedDate
@@ -27,16 +27,12 @@ import uk.gov.justice.digital.hmpps.calculatereleasedatesapi.model.external.pris
 import java.time.LocalDate
 import java.time.LocalDateTime
 
-class LatestCalculationIntTest(private val mockPrisonService: MockPrisonService, private val mockManageUsersClient: MockManageUsersClient) : IntegrationTestBase() {
+class LatestCalculationIntTest(private val mockPrisonService: MockPrisonService, private val mockManageUsersClient: MockManageUsersClient, private val mockAgencyRegisterApiClient: MockAgencyRegisterApiClient) : IntegrationTestBase() {
 
   @BeforeEach
   fun setUp() {
-    mockPrisonService.withInstAgencies(
-      listOf(
-        Agency("ABC", "prison ABC"),
-        Agency("HDC4P", "prison HDC4P"),
-      ),
-    )
+    mockAgencyRegisterApiClient.stubPrison("ABC", "prison ABC")
+    mockAgencyRegisterApiClient.stubPrison("HDC4P", "prison HDC4P")
     mockPrisonService.withNomisCalculationReasons(
       listOf(
         NomisCalculationReason("NEW", "New Sentence"),

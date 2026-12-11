@@ -64,7 +64,7 @@ class HistoricCalculationsService(
         calcs to PageInfo(1, 1, calcs.size)
       }
     }
-    val agencyIdToDescriptionMap = prisonService.getAgenciesByType("INST").associateBy { it.agencyId }
+    val agencyIdToDescriptionMap = prisonService.getPrisonNames().associateBy { it.agencyId }
     val uniqueUsers: Set<String> = (
       nomisCalculations.map { it.calculatedByUserId.uppercase() } +
         secondChecks.map { it.checkedByUsername.uppercase() }

@@ -90,7 +90,7 @@ class DetailedCalculationResultsServiceTest {
   @BeforeEach
   fun setUp() {
     val agencies = listOf(Agency("BXI", "Brixton (HMP)"))
-    whenever(prisonService.getAgenciesByType("INST")).thenReturn(agencies)
+    whenever(prisonService.getPrisonNames()).thenReturn(agencies)
 
     whenever(sdsLegislationConfiguration.sds40Legislation).thenReturn(sds40Legislation)
     whenever(sdsLegislationConfiguration.progressionModelLegislation).thenReturn(progressionModelLegislation)

@@ -4,8 +4,6 @@ import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
-import org.springframework.boot.test.context.SpringBootTest
-import org.springframework.boot.test.context.SpringBootTest.WebEnvironment.RANDOM_PORT
 import org.springframework.http.MediaType
 import org.springframework.test.context.jdbc.Sql
 import uk.gov.justice.digital.hmpps.calculatereleasedatesapi.enumerations.CalculationRule
@@ -13,9 +11,9 @@ import uk.gov.justice.digital.hmpps.calculatereleasedatesapi.enumerations.Releas
 import uk.gov.justice.digital.hmpps.calculatereleasedatesapi.enumerations.ReleaseDateType.CRD
 import uk.gov.justice.digital.hmpps.calculatereleasedatesapi.enumerations.ReleaseDateType.SLED
 import uk.gov.justice.digital.hmpps.calculatereleasedatesapi.integration.IntegrationTestBase
+import uk.gov.justice.digital.hmpps.calculatereleasedatesapi.integration.wiremock.MockAgencyRegisterApiClient
 import uk.gov.justice.digital.hmpps.calculatereleasedatesapi.integration.wiremock.MockPrisonService
 import uk.gov.justice.digital.hmpps.calculatereleasedatesapi.integration.wiremock.PrisonApiExtension.Companion.prisonApi
-import uk.gov.justice.digital.hmpps.calculatereleasedatesapi.model.Agency
 import uk.gov.justice.digital.hmpps.calculatereleasedatesapi.model.CalculationRequestModel
 import uk.gov.justice.digital.hmpps.calculatereleasedatesapi.model.CalculationUserInputs
 import uk.gov.justice.digital.hmpps.calculatereleasedatesapi.model.DetailedCalculationResults
@@ -36,9 +34,8 @@ import uk.gov.justice.digital.hmpps.calculatereleasedatesapi.repository.Calculat
 import java.time.LocalDate
 import java.time.LocalDateTime
 
-@SpringBootTest(webEnvironment = RANDOM_PORT, properties = ["feature-toggles.apply-post-recall-repeal-rules=false"])
 @Sql(scripts = ["classpath:/test_data/reset-base-data.sql"])
-class PreviouslyRecordedSLEDCalculationIntTest(private val mockPrisonService: MockPrisonService) : IntegrationTestBase() {
+class PreviouslyRecordedSLEDCalculationIntTest(private val mockPrisonService: MockPrisonService, private val mockAgencyRegisterApiClient: MockAgencyRegisterApiClient) : IntegrationTestBase() {
   @Autowired
   lateinit var calculationRequestRepository: CalculationRequestRepository
 
@@ -48,12 +45,8 @@ class PreviouslyRecordedSLEDCalculationIntTest(private val mockPrisonService: Mo
   fun setUp() {
     updatedSentencesToVersion("1")
 
-    mockPrisonService.withInstAgencies(
-      listOf(
-        Agency("ABC", "prison ABC"),
-        Agency("HDC4P", "prison HDC4P"),
-      ),
-    )
+    mockAgencyRegisterApiClient.stubPrison("ABC", "prison ABC")
+    mockAgencyRegisterApiClient.stubPrison("HDC4P", "prison HDC4P")
     mockPrisonService.withNomisCalculationReasons(
       listOf(
         NomisCalculationReason("NEW", "New Sentence"),

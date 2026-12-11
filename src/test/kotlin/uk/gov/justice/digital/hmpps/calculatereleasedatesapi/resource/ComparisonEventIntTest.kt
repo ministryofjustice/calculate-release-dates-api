@@ -18,10 +18,8 @@ import uk.gov.justice.digital.hmpps.calculatereleasedatesapi.enumerations.Compar
 import uk.gov.justice.digital.hmpps.calculatereleasedatesapi.enumerations.ComparisonType
 import uk.gov.justice.digital.hmpps.calculatereleasedatesapi.integration.SqsIntegrationTestBase
 import uk.gov.justice.digital.hmpps.calculatereleasedatesapi.integration.wiremock.MockManageOffencesClient
-import uk.gov.justice.digital.hmpps.calculatereleasedatesapi.integration.wiremock.MockPrisonService
 import uk.gov.justice.digital.hmpps.calculatereleasedatesapi.manageoffencesapi.model.PcscMarkers
 import uk.gov.justice.digital.hmpps.calculatereleasedatesapi.manageoffencesapi.model.SdsOffenceDetails
-import uk.gov.justice.digital.hmpps.calculatereleasedatesapi.model.Agency
 import uk.gov.justice.digital.hmpps.calculatereleasedatesapi.model.ComparisonDiscrepancySummary
 import uk.gov.justice.digital.hmpps.calculatereleasedatesapi.model.ComparisonOverview
 import uk.gov.justice.digital.hmpps.calculatereleasedatesapi.model.ComparisonPersonOverview
@@ -33,7 +31,7 @@ import uk.gov.justice.digital.hmpps.calculatereleasedatesapi.service.PrisonServi
 import uk.gov.justice.digital.hmpps.calculatereleasedatesapi.validation.service.ValidationService
 
 @Sql(scripts = ["classpath:/test_data/reset-base-data.sql", "classpath:/test_data/load-base-data.sql"])
-class ComparisonEventIntTest(private val mockManageOffencesClient: MockManageOffencesClient, private val mockPrisonService: MockPrisonService) : SqsIntegrationTestBase() {
+class ComparisonEventIntTest(private val mockManageOffencesClient: MockManageOffencesClient) : SqsIntegrationTestBase() {
 
   @Autowired
   lateinit var comparisonPersonRepository: ComparisonPersonRepository
@@ -64,11 +62,6 @@ class ComparisonEventIntTest(private val mockManageOffencesClient: MockManageOff
       ),
       offences = "CD79009,TR68132",
     )
-    mockPrisonService.withInstAgencies(
-      listOf(
-        Agency("PRIS", "prison PRIS"),
-      ),
-    )
   }
 
   @Test
@@ -88,7 +81,7 @@ class ComparisonEventIntTest(private val mockManageOffencesClient: MockManageOff
   }
 
   @Test
-  fun `Run comparison on all prisons only runs caseload prisons that are active in prison-register`() {
+  fun `Run comparison on all prisons only runs caseload prisons that are active in agency-register`() {
     val result = createComparison("all")
 
     val completedComparison = getComparison(result.comparisonShortReference)
@@ -272,7 +265,7 @@ class ComparisonEventIntTest(private val mockManageOffencesClient: MockManageOff
     assertTrue(edsMisMatch.isValid)
     assertFalse(edsMisMatch.isMatch)
     assertEquals("EDS", edsMisMatch.personId)
-    assertEquals("prison PRIS", edsMisMatch.establishment)
+    assertEquals("PRIS prison", edsMisMatch.establishment)
   }
 
   @Test

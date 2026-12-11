@@ -144,7 +144,7 @@ class ComparisonService(
         emptyList()
       }
 
-      val agencyIdToDescriptionMap = prisonService.getAgenciesByType("INST").associateBy { it.agencyId }
+      val agencyIdToDescriptionMap = prisonService.getPrisonNames().associateBy { it.agencyId }
       val requestIdsToCalculationOutcomes = calculationOutcomes.groupBy { it.calculationRequestId }
       val mismatchesAndCrdsDates = mismatches.map { mismatch ->
         mismatch.establishment = agencyIdToDescriptionMap[mismatch.establishment]?.description

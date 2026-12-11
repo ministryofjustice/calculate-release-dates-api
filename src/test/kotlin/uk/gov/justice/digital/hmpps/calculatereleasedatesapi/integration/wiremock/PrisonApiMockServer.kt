@@ -20,7 +20,6 @@ import org.slf4j.Logger
 import org.slf4j.LoggerFactory
 import uk.gov.justice.digital.hmpps.calculatereleasedatesapi.TestUtil
 import uk.gov.justice.digital.hmpps.calculatereleasedatesapi.enumerations.CaseLoadType
-import uk.gov.justice.digital.hmpps.calculatereleasedatesapi.model.Agency
 import uk.gov.justice.digital.hmpps.calculatereleasedatesapi.model.CaseLoad
 import uk.gov.justice.digital.hmpps.calculatereleasedatesapi.model.NomisCalculationReason
 import uk.gov.justice.digital.hmpps.calculatereleasedatesapi.model.OffenderKeyDates
@@ -164,11 +163,6 @@ class MockPrisonService(
 ) {
   fun withCaseLoadsForMe(vararg caseloads: CaseLoad): MockPrisonService {
     prisonApi.stubCaseloads(objectMapper.writeValueAsString(caseloads.toList()))
-    return this
-  }
-
-  fun withInstAgencies(agencies: List<Agency>): MockPrisonService {
-    prisonApi.stubAgencies("INST", objectMapper.writeValueAsString(agencies))
     return this
   }
 
