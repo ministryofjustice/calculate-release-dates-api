@@ -61,7 +61,7 @@ class OffenderKeyDatesService(
       ).values.toList()
     }.getOrElse { throw CrdWebException("Unable to retrieve offender key dates", HttpStatus.NOT_FOUND) }
     val calculatedAtPrisonDescription: String? = if (calculationRequest.prisonerLocation != null) {
-      prisonService.getAgenciesByType("INST").firstOrNull { it.agencyId == calculationRequest.prisonerLocation }?.description ?: calculationRequest.prisonerLocation
+      prisonService.getPrisonNames().firstOrNull { it.agencyId == calculationRequest.prisonerLocation }?.description ?: calculationRequest.prisonerLocation
     } else {
       null
     }

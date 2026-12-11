@@ -12,7 +12,6 @@ import uk.gov.justice.digital.hmpps.calculatereleasedatesapi.entity.LegacySenten
 import uk.gov.justice.digital.hmpps.calculatereleasedatesapi.enumerations.ReleaseDateType
 import uk.gov.justice.digital.hmpps.calculatereleasedatesapi.integration.IntegrationTestBase
 import uk.gov.justice.digital.hmpps.calculatereleasedatesapi.integration.wiremock.MockPrisonService
-import uk.gov.justice.digital.hmpps.calculatereleasedatesapi.model.Agency
 import uk.gov.justice.digital.hmpps.calculatereleasedatesapi.model.ManuallyEnteredDate
 import uk.gov.justice.digital.hmpps.calculatereleasedatesapi.model.NomisCalculationReason
 import uk.gov.justice.digital.hmpps.calculatereleasedatesapi.model.SubmittedDate
@@ -38,9 +37,6 @@ class LegacySentenceCalculationSyncIntTest(private val mockPrisonService: MockPr
   @BeforeEach
   fun setUp() {
     mockPrisonService.stubPostOffenderDates(PRISONER_ID.hashCode().toLong())
-    mockPrisonService.withInstAgencies(
-      listOf(Agency("ABC", "prison ABC")),
-    )
     mockPrisonService.withNomisCalculationReasons(
       listOf(NomisCalculationReason("NEW", "New Sentence")),
     )

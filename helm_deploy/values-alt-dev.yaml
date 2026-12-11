@@ -23,9 +23,10 @@ generic-service:
     MANAGE-OFFENCES_API_URL: https://manage-offences-api-dev.hmpps.service.justice.gov.uk
     NOMIS-SYNC-MAPPING_API_URL: https://nomis-sync-prisoner-mapping-dev.hmpps.service.justice.gov.uk
     MANAGE-USERS_API_URL: https://manage-users-api-dev.hmpps.service.justice.gov.uk
-    PRISON-REGISTER_API_URL: https://prison-register-dev.hmpps.service.justice.gov.uk
+    AGENCY-REGISTER_API_URL: https://agency-register-dev.hmpps.service.justice.gov.uk
     ADJUSTMENTS_UI_URL: https://adjustments-dev.hmpps.service.justice.gov.uk
     ADULT_HDC_SUSPENDED: "false"
+    USE_AGENCY_REGISTER_FOR_PRISON_NAMES: "true"
 
   # Switches off the allow list in the DEV env only.
   allowlist: null

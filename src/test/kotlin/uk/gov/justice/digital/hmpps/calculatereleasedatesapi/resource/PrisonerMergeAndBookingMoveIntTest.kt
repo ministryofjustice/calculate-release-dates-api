@@ -13,10 +13,10 @@ import uk.gov.justice.digital.hmpps.calculatereleasedatesapi.entity.LegacySenten
 import uk.gov.justice.digital.hmpps.calculatereleasedatesapi.enumerations.ReleaseDateType
 import uk.gov.justice.digital.hmpps.calculatereleasedatesapi.integration.SqsIntegrationTestBase
 import uk.gov.justice.digital.hmpps.calculatereleasedatesapi.integration.wiremock.AdjustmentsApiExtension.Companion.adjustmentsApi
+import uk.gov.justice.digital.hmpps.calculatereleasedatesapi.integration.wiremock.MockAgencyRegisterApiClient
 import uk.gov.justice.digital.hmpps.calculatereleasedatesapi.integration.wiremock.MockPrisonService
 import uk.gov.justice.digital.hmpps.calculatereleasedatesapi.integration.wiremock.PrisonApiExtension.Companion.DEFAULT
 import uk.gov.justice.digital.hmpps.calculatereleasedatesapi.integration.wiremock.PrisonApiExtension.Companion.prisonApi
-import uk.gov.justice.digital.hmpps.calculatereleasedatesapi.model.Agency
 import uk.gov.justice.digital.hmpps.calculatereleasedatesapi.model.CalculatedReleaseDates
 import uk.gov.justice.digital.hmpps.calculatereleasedatesapi.model.CalculationSource
 import uk.gov.justice.digital.hmpps.calculatereleasedatesapi.model.ManuallyEnteredDate
@@ -33,10 +33,10 @@ import uk.gov.justice.digital.hmpps.calculatereleasedatesapi.repository.LegacySe
 import java.time.LocalDate
 import java.time.LocalDateTime
 
-@SpringBootTest(webEnvironment = RANDOM_PORT, properties = ["feature-toggles.move-and-merge-events-enabled=true"])
+@SpringBootTest(webEnvironment = RANDOM_PORT, properties = ["feature-toggles.move-and-merge-events-enabled=true", "feature-toggles.use-agency-register-for-prison-names=true"])
 @Sql(scripts = ["classpath:/test_data/reset-base-data.sql"])
 @Suppress("SpringJavaInjectionPointsAutowiringInspection")
-class PrisonerMergeAndBookingMoveIntTest(private val mockPrisonService: MockPrisonService) : SqsIntegrationTestBase() {
+class PrisonerMergeAndBookingMoveIntTest(private val mockPrisonService: MockPrisonService, private val mockAgencyRegisterApiClient: MockAgencyRegisterApiClient) : SqsIntegrationTestBase() {
   @Autowired
   lateinit var testTransactionalService: TestTransactionalService
 
@@ -53,12 +53,8 @@ class PrisonerMergeAndBookingMoveIntTest(private val mockPrisonService: MockPris
 
   @BeforeEach
   fun setUp() {
-    mockPrisonService.withInstAgencies(
-      listOf(
-        Agency("ABC", "prison ABC"),
-        Agency("HDC4P", "prison HDC4P"),
-      ),
-    )
+    mockAgencyRegisterApiClient.stubPrison("ABC", "prison ABC")
+    mockAgencyRegisterApiClient.stubPrison("HDC4P", "prison HDC4P")
     mockPrisonService.withNomisCalculationReasons(
       listOf(
         NomisCalculationReason("NEW", "New Sentence"),

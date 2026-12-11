@@ -8,8 +8,10 @@ import org.slf4j.LoggerFactory
 import org.springframework.core.codec.DecodingException
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
+import uk.gov.justice.digital.hmpps.calculatereleasedatesapi.client.AgencyRegisterApiClient
 import uk.gov.justice.digital.hmpps.calculatereleasedatesapi.config.FeatureToggles
 import uk.gov.justice.digital.hmpps.calculatereleasedatesapi.exceptions.NoValidReturnToCustodyDateException
+import uk.gov.justice.digital.hmpps.calculatereleasedatesapi.model.Agency
 import uk.gov.justice.digital.hmpps.calculatereleasedatesapi.model.NomisCalculationReason
 import uk.gov.justice.digital.hmpps.calculatereleasedatesapi.model.NormalisedSentenceAndOffence
 import uk.gov.justice.digital.hmpps.calculatereleasedatesapi.model.OffenderKeyDates
@@ -34,6 +36,7 @@ class PrisonService(
   private val releaseArrangementLookupService: ReleaseArrangementLookupService,
   private val legacyCalculationReasonRepository: LegacyCalculationReasonRepository,
   private val legacySentenceCalculationRepository: LegacySentenceCalculationRepository,
+  private val agencyRegisterApiClient: AgencyRegisterApiClient,
   private val featureToggles: FeatureToggles,
 ) {
 
@@ -120,7 +123,17 @@ class PrisonService(
     return prisonApiClient.getCalculationsForAPrisonerId(prisonerId)
   }
 
-  fun getAgenciesByType(type: String) = prisonApiClient.getAgenciesByType(type)
+  fun getPrisonNames(): List<Agency> {
+    if (featureToggles.useAgencyRegisterForPrisonNames) {
+      return agencyRegisterApiClient.getActivePrisons().map { (val prisonId, val prisonName) ->
+        Agency(
+          agencyId = prisonId,
+          description = prisonName,
+        )
+      }
+    }
+    return prisonApiClient.getAgenciesByType("INST")
+  }
 
   @Transactional(readOnly = true)
   fun getOffenderKeyDates(bookingId: Long): Either<String, OffenderKeyDates> {

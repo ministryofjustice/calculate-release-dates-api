@@ -9,7 +9,6 @@ import uk.gov.justice.digital.hmpps.calculatereleasedatesapi.enumerations.Calcul
 import uk.gov.justice.digital.hmpps.calculatereleasedatesapi.enumerations.ReleaseDateType
 import uk.gov.justice.digital.hmpps.calculatereleasedatesapi.integration.IntegrationTestBase
 import uk.gov.justice.digital.hmpps.calculatereleasedatesapi.integration.wiremock.MockPrisonService
-import uk.gov.justice.digital.hmpps.calculatereleasedatesapi.model.Agency
 import uk.gov.justice.digital.hmpps.calculatereleasedatesapi.model.ManualCalculationEntryMode
 import uk.gov.justice.digital.hmpps.calculatereleasedatesapi.model.ManualCalculationInputResponse
 import uk.gov.justice.digital.hmpps.calculatereleasedatesapi.model.ManualCalculationResponse
@@ -232,8 +231,6 @@ class ManualCalculationIntTest(private val mockPrisonService: MockPrisonService)
 
     val calculationReference = calculationRequestRepository.findById(storedCalculation.calculationRequestId)
       .getOrElse { fail("couldn't find calc request") }.calculationReference
-
-    mockPrisonService.withInstAgencies(listOf(Agency("ABC", "prison ABC")))
 
     val crs2437BookingId = "CRS-2437".hashCode().toLong()
     mockPrisonService.stubKeyDates(

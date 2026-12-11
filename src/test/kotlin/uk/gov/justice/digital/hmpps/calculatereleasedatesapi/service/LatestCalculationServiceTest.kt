@@ -645,7 +645,7 @@ class LatestCalculationServiceTest {
     )
 
     whenever(prisonService.getOffenderDetail(prisonerId)).thenReturn(prisonerDetails)
-    whenever(prisonService.getAgenciesByType("INST")).thenReturn(listOf(Agency("ABC", "HMP ABC")))
+    whenever(prisonService.getPrisonNames()).thenReturn(listOf(Agency("ABC", "HMP ABC")))
     whenever(prisonService.getOffenderKeyDates(bookingId)).thenReturn(offenderKeyDates.right())
     whenever(manageUsersApiClient.getUsersByUsernames(ArgumentMatchers.anySet())).thenReturn(usersDetails)
 
@@ -700,7 +700,7 @@ class LatestCalculationServiceTest {
     )
 
     whenever(prisonService.getOffenderDetail(prisonerId)).thenReturn(prisonerDetails)
-    whenever(prisonService.getAgenciesByType("INST")).thenReturn(listOf(Agency("ABC", "HMP ABC")))
+    whenever(prisonService.getPrisonNames()).thenReturn(listOf(Agency("ABC", "HMP ABC")))
     whenever(prisonService.getOffenderKeyDates(bookingId)).thenReturn(offenderKeyDates.right())
     whenever(manageUsersApiClient.getUsersByUsernames(ArgumentMatchers.anySet())).thenReturn(usersDetails)
 
@@ -751,7 +751,7 @@ class LatestCalculationServiceTest {
     )
 
     whenever(prisonService.getOffenderDetail(prisonerId)).thenReturn(prisonerDetails)
-    whenever(prisonService.getAgenciesByType("INST")).thenReturn(listOf(Agency("ABC", "HMP ABC")))
+    whenever(prisonService.getPrisonNames()).thenReturn(listOf(Agency("ABC", "HMP ABC")))
     whenever(prisonService.getOffenderKeyDates(bookingId)).thenReturn(offenderKeyDates.right())
 
     val calculationRequest = CalculationRequest(
@@ -810,7 +810,7 @@ class LatestCalculationServiceTest {
     )
 
     whenever(prisonService.getOffenderDetail(prisonerId)).thenReturn(prisonerDetails)
-    whenever(prisonService.getAgenciesByType("INST")).thenReturn(listOf(Agency("ABC", "HMP ABC")))
+    whenever(prisonService.getPrisonNames()).thenReturn(listOf(Agency("ABC", "HMP ABC")))
     whenever(prisonService.getOffenderKeyDates(bookingId)).thenReturn(offenderKeyDates.right())
 
     val calculationRequest = CalculationRequest(
@@ -868,7 +868,7 @@ class LatestCalculationServiceTest {
     )
 
     whenever(prisonService.getOffenderDetail(prisonerId)).thenReturn(prisonerDetails)
-    whenever(prisonService.getAgenciesByType("INST")).thenReturn(listOf(Agency("ABC", "HMP ABC")))
+    whenever(prisonService.getPrisonNames()).thenReturn(listOf(Agency("ABC", "HMP ABC")))
     whenever(prisonService.getOffenderKeyDates(bookingId)).thenReturn(offenderKeyDates.right())
     whenever(manageUsersApiClient.getUsersByUsernames(ArgumentMatchers.anySet())).thenReturn(usersDetails)
 
@@ -930,7 +930,7 @@ class LatestCalculationServiceTest {
     whenever(prisonService.getOffenderDetail(prisonerId)).thenReturn(prisonerDetails)
     whenever(prisonService.getOffenderKeyDates(bookingId)).thenReturn(offenderKeyDates.right())
     whenever(manageUsersApiClient.getUsersByUsernames(ArgumentMatchers.anySet())).thenReturn(usersDetails)
-    whenever(prisonService.getAgenciesByType("INST")).thenReturn(listOf(Agency("ABC", "HMP ABC")))
+    whenever(prisonService.getPrisonNames()).thenReturn(listOf(Agency("ABC", "HMP ABC")))
     whenever(prisonService.getNOMISCalcReasons()).thenReturn(listOf(NomisCalculationReason("NEW", "New Sentence")))
 
     val latestCalculationRequest = CalculationRequest(

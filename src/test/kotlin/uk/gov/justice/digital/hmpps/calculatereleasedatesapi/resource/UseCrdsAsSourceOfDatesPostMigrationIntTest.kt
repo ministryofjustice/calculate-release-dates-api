@@ -13,9 +13,9 @@ import uk.gov.justice.digital.hmpps.calculatereleasedatesapi.entity.LegacySenten
 import uk.gov.justice.digital.hmpps.calculatereleasedatesapi.entity.LegacySentenceCalculationTest.Companion.aMinimalLegacySentenceCalculationDto
 import uk.gov.justice.digital.hmpps.calculatereleasedatesapi.enumerations.ReleaseDateType
 import uk.gov.justice.digital.hmpps.calculatereleasedatesapi.integration.IntegrationTestBase
+import uk.gov.justice.digital.hmpps.calculatereleasedatesapi.integration.wiremock.MockAgencyRegisterApiClient
 import uk.gov.justice.digital.hmpps.calculatereleasedatesapi.integration.wiremock.MockPrisonService
 import uk.gov.justice.digital.hmpps.calculatereleasedatesapi.integration.wiremock.PrisonApiExtension.Companion.prisonApi
-import uk.gov.justice.digital.hmpps.calculatereleasedatesapi.model.Agency
 import uk.gov.justice.digital.hmpps.calculatereleasedatesapi.model.CalculationSource
 import uk.gov.justice.digital.hmpps.calculatereleasedatesapi.model.HistoricCalculationSummaryPage
 import uk.gov.justice.digital.hmpps.calculatereleasedatesapi.model.LatestCalculation
@@ -37,8 +37,9 @@ import java.time.LocalDate
 import java.time.LocalDateTime
 
 @Sql(scripts = ["classpath:/test_data/reset-base-data.sql", "classpath:/test_data/load-base-data.sql"])
-@SpringBootTest(webEnvironment = RANDOM_PORT, properties = ["feature-toggles.use-crds-as-source-of-dates=true"])
-class UseCrdsAsSourceOfDatesPostMigrationIntTest(private val mockPrisonService: MockPrisonService) : IntegrationTestBase() {
+@SpringBootTest(webEnvironment = RANDOM_PORT, properties = ["feature-toggles.use-crds-as-source-of-dates=true", "feature-toggles.use-agency-register-for-prison-names=true"])
+@Suppress("SpringJavaInjectionPointsAutowiringInspection")
+class UseCrdsAsSourceOfDatesPostMigrationIntTest(private val mockPrisonService: MockPrisonService, private val mockAgencyRegisterApiClient: MockAgencyRegisterApiClient) : IntegrationTestBase() {
   @Autowired
   lateinit var legacySentenceCalculationRepository: LegacySentenceCalculationRepository
 
@@ -56,9 +57,7 @@ class UseCrdsAsSourceOfDatesPostMigrationIntTest(private val mockPrisonService: 
   @BeforeEach
   fun setUp() {
     mockPrisonService.stubPostOffenderDates(BOOKING_ID)
-    mockPrisonService.withInstAgencies(
-      listOf(Agency("ABC", "prison ABC")),
-    )
+    mockAgencyRegisterApiClient.stubPrison("ABC", "prison ABC")
     mockPrisonService.withNomisCalculationReasons(
       listOf(NomisCalculationReason("NEW", "New Sentence")),
     )
