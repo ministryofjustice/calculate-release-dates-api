@@ -42,7 +42,7 @@ class RemandPeriodsAgainstSentenceDateValidator(private val validationUtilities:
           validationMessages.add(
             ValidationMessage(
               ValidationCode.REMAND_ON_OR_AFTER_SENTENCE_DATE,
-              validationUtilities.getCaseSeqAndLineSeq(sentence),
+              validationUtilities.getCourtCaseArguments(sentence),
             ),
           )
         }
