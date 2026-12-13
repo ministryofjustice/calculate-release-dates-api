@@ -1,7 +1,13 @@
 package uk.gov.justice.digital.hmpps.calculatereleasedatesapi.validation
 
 import io.swagger.v3.oas.annotations.media.Schema
-import uk.gov.justice.digital.hmpps.calculatereleasedatesapi.validation.ValidationType.*
+import uk.gov.justice.digital.hmpps.calculatereleasedatesapi.validation.ValidationType.CONCURRENT_CONSECUTIVE
+import uk.gov.justice.digital.hmpps.calculatereleasedatesapi.validation.ValidationType.INCORRECT_OFFENCE
+import uk.gov.justice.digital.hmpps.calculatereleasedatesapi.validation.ValidationType.MANUAL_ENTRY_JOURNEY_REQUIRED
+import uk.gov.justice.digital.hmpps.calculatereleasedatesapi.validation.ValidationType.SUSPENDED_OFFENCE
+import uk.gov.justice.digital.hmpps.calculatereleasedatesapi.validation.ValidationType.UNSUPPORTED_CALCULATION
+import uk.gov.justice.digital.hmpps.calculatereleasedatesapi.validation.ValidationType.UNSUPPORTED_SENTENCE
+import uk.gov.justice.digital.hmpps.calculatereleasedatesapi.validation.ValidationType.VALIDATION
 
 @Schema(description = "Validation code details")
 enum class ValidationCode(val message: String, val validationType: ValidationType = VALIDATION, val contentType: ValidationMessageContentType = ValidationMessageContentType.PLAIN_TEXT, val validationFixSource: ValidationFixSource? = null) {
