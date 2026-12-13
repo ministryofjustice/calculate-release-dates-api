@@ -204,14 +204,7 @@ class UnusedDeductionsControllerIntTest(private val mockManageOffencesClient: Mo
       .expectBody(UnusedDeductionCalculationResponse::class.java)
       .returnResult().responseBody!!
 
-    Assertions.assertThat(calculation.validationMessages).contains(ValidationMessage(ValidationCode.REMAND_ON_OR_AFTER_SENTENCE_DATE,
-      listOf(
-      "2021-02-02",
-      "3",
-      "4",
-      "5",
-      "6"
-    )))
+    Assertions.assertThat(calculation.validationMessages).contains(ValidationMessage(ValidationCode.REMAND_ON_OR_AFTER_SENTENCE_DATE, listOf(adjustments[0].fromDate.toString(), "3", "4", "5", "6")))
   }
 
   @Test
@@ -241,14 +234,7 @@ class UnusedDeductionsControllerIntTest(private val mockManageOffencesClient: Mo
       .expectBody(UnusedDeductionCalculationResponse::class.java)
       .returnResult().responseBody!!
 
-    Assertions.assertThat(calculation.validationMessages).contains(ValidationMessage(ValidationCode.REMAND_ON_OR_AFTER_SENTENCE_DATE,
-      listOf(
-      "2021-02-02",
-      "3",
-      "4",
-      "5",
-      "6"
-    )))
+    Assertions.assertThat(calculation.validationMessages).contains(ValidationMessage(ValidationCode.REMAND_ON_OR_AFTER_SENTENCE_DATE, listOf(adjustments[0].fromDate.toString(), "3", "4", "5", "6")))
   }
 
   @Test
