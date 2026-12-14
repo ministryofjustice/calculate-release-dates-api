@@ -46,7 +46,7 @@ class PrisonerReleaseDatesService(
     } else {
       prisonService.getLatestOffenderKeyDates(foundBookings.map { it.second })
     }
-    val releaseDates = foundBookings.map { [prisonerNumber, bookingId] ->
+    val releaseDates = foundBookings.map { (prisonerNumber, bookingId) ->
       releaseDates(prisonerNumber, bookingId, keyDatesByBookingId[bookingId]?.let { individualDates(it) }.orEmpty())
     }
     return ReleaseDatesBulkResponse(releaseDates, notFound)
