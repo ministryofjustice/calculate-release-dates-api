@@ -3,6 +3,7 @@ package uk.gov.justice.digital.hmpps.calculatereleasedatesapi.service
 import io.hypersistence.utils.hibernate.type.json.internal.JacksonUtil
 import org.slf4j.LoggerFactory
 import org.springframework.boot.info.BuildProperties
+import org.springframework.data.repository.findByIdOrNull
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
 import uk.gov.justice.digital.hmpps.calculatereleasedatesapi.entity.CalculationOutcome
@@ -44,6 +45,7 @@ class LegacySentenceCalculationService(
       val isTheLatestCalc = index == 0
       linkAndSave(legacySentenceCalculation, canCreateNew = isTheLatestCalc)
     }
+    calculationRequestRepository.hideOrphanedConfirmedCalculationRequests(prisonerId)
     return LegacySentenceCalculationMigrationResponse(mappingResults)
   }
 
@@ -59,12 +61,20 @@ class LegacySentenceCalculationService(
     legacySentenceCalculationRepository.deleteById(legacySentenceCalculation.nomisCalculationId)
     val currentLatest = legacySentenceCalculationRepository.findFirstByPrisonerIdOrderByCalculationDateDesc(legacySentenceCalculation.prisonerId)
     val noCurrentLatestOrLatestIsOlderThanTheReinsertedOne = currentLatest == null || currentLatest.calculationDate.isBefore(legacySentenceCalculation.calculationDate)
-    return linkAndSave(legacySentenceCalculation, canCreateNew = noCurrentLatestOrLatestIsOlderThanTheReinsertedOne)
+    val mappingResult = linkAndSave(legacySentenceCalculation, canCreateNew = noCurrentLatestOrLatestIsOlderThanTheReinsertedOne)
+    // ENTERED_IN_NOMIS calculation could become orphaned by the update which will create a new one
+    calculationRequestRepository.hideOrphanedConfirmedCalculationRequests(legacySentenceCalculation.prisonerId)
+    return mappingResult
   }
 
   @Transactional
   fun syncDeleted(nomisCalculationId: Long) {
-    legacySentenceCalculationRepository.deleteById(nomisCalculationId)
+    legacySentenceCalculationRepository.findByIdOrNull(nomisCalculationId)?.let {
+      val prisonerId = it.prisonerId
+      legacySentenceCalculationRepository.deleteById(nomisCalculationId)
+      // ENTERED_IN_NOMIS calculation could become orphaned by deletion
+      calculationRequestRepository.hideOrphanedConfirmedCalculationRequests(prisonerId)
+    }
   }
 
   @Transactional(readOnly = true)
