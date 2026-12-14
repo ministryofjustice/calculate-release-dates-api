@@ -204,7 +204,7 @@ class UnusedDeductionsControllerIntTest(private val mockManageOffencesClient: Mo
       .expectBody(UnusedDeductionCalculationResponse::class.java)
       .returnResult().responseBody!!
 
-    Assertions.assertThat(calculation.validationMessages).contains(ValidationMessage(ValidationCode.REMAND_ON_OR_AFTER_SENTENCE_DATE, listOf(adjustments[0].fromDate.toString(), "3", "4", "5", "6")))
+    Assertions.assertThat(calculation.validationMessages).contains(ValidationMessage(ValidationCode.REMAND_ON_OR_AFTER_SENTENCE_DATE, listOf(adjustments[0].fromDate.toString(), "C2", " at Birmingham Crown Court", "CS00011", "Act as child minder while disqualified from registration as a child minder")))
   }
 
   @Test
@@ -234,7 +234,7 @@ class UnusedDeductionsControllerIntTest(private val mockManageOffencesClient: Mo
       .expectBody(UnusedDeductionCalculationResponse::class.java)
       .returnResult().responseBody!!
 
-    Assertions.assertThat(calculation.validationMessages).contains(ValidationMessage(ValidationCode.REMAND_ON_OR_AFTER_SENTENCE_DATE, listOf(adjustments[0].fromDate.toString(), "3", "4", "5", "6")))
+    Assertions.assertThat(calculation.validationMessages).contains(ValidationMessage(ValidationCode.REMAND_ON_OR_AFTER_SENTENCE_DATE, listOf(adjustments[0].fromDate.toString(), "C2", " at Birmingham Crown Court", "CS00011", "Act as child minder while disqualified from registration as a child minder")))
   }
 
   @Test
