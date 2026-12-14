@@ -24,3 +24,13 @@ data class PrisonerReleaseDates(
   val source: ReleaseDatesSource,
   val dates: List<ReleaseDateValue>,
 )
+
+data class ReleaseDatesRequest(
+  val prisonerNumbers: List<String>,
+)
+
+data class ReleaseDatesBulkResponse(
+  val releaseDates: List<PrisonerReleaseDates>,
+  @Schema(description = "Prisoner numbers that are not known")
+  val notFound: List<String>,
+)

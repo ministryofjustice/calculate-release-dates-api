@@ -19,6 +19,7 @@ import uk.gov.justice.digital.hmpps.calculatereleasedatesapi.model.OffenderKeyDa
 import uk.gov.justice.digital.hmpps.calculatereleasedatesapi.model.RestResponsePage
 import uk.gov.justice.digital.hmpps.calculatereleasedatesapi.model.SentenceCalculationSummary
 import uk.gov.justice.digital.hmpps.calculatereleasedatesapi.model.external.FixedTermRecallDetails
+import uk.gov.justice.digital.hmpps.calculatereleasedatesapi.model.external.LatestBooking
 import uk.gov.justice.digital.hmpps.calculatereleasedatesapi.model.external.OffenderFinePayment
 import uk.gov.justice.digital.hmpps.calculatereleasedatesapi.model.external.PrisonApiSentenceAndOffences
 import uk.gov.justice.digital.hmpps.calculatereleasedatesapi.model.external.PrisonerDetails
@@ -39,6 +40,17 @@ class PrisonApiClient(
 ) {
   private inline fun <reified T : Any> typeReference() = object : ParameterizedTypeReference<T>() {}
   private val log = LoggerFactory.getLogger(this::class.java)
+
+  fun getLatestBookingIds(prisonerIds: List<String>): List<LatestBooking> {
+    log.info("Requesting latest booking ids for ${prisonerIds.size} prisoners")
+    return systemAuthWebClient.post()
+      .uri("/api/bookings/latest-booking-ids")
+      .bodyValue(prisonerIds)
+      .retrieve()
+      .bodyToMono(typeReference<List<LatestBooking>>())
+      .loggingRetry(log, "getLatestBookingIds(${prisonerIds.size})")
+      .block()!!
+  }
 
   fun getOffenderDetail(prisonerId: String): PrisonerDetails {
     log.info("Requesting details for prisoner $prisonerId")

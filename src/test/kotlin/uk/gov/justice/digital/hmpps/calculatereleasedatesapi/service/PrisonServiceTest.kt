@@ -4,11 +4,14 @@ import arrow.core.left
 import arrow.core.right
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.assertThrows
+import org.mockito.kotlin.any
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.verifyNoMoreInteractions
 import org.mockito.kotlin.whenever
+import org.springframework.http.HttpStatus
 import uk.gov.justice.digital.hmpps.calculatereleasedatesapi.client.AgencyRegisterApiClient
 import uk.gov.justice.digital.hmpps.calculatereleasedatesapi.config.FeatureToggles
 import uk.gov.justice.digital.hmpps.calculatereleasedatesapi.entity.LegacyCalculationReason
@@ -17,6 +20,7 @@ import uk.gov.justice.digital.hmpps.calculatereleasedatesapi.entity.LegacySenten
 import uk.gov.justice.digital.hmpps.calculatereleasedatesapi.entity.LegacySentenceCalculationTest.Companion.aMinimalLegacySentenceCalculationDto
 import uk.gov.justice.digital.hmpps.calculatereleasedatesapi.enumerations.CaseLoadFunction
 import uk.gov.justice.digital.hmpps.calculatereleasedatesapi.enumerations.CaseLoadType
+import uk.gov.justice.digital.hmpps.calculatereleasedatesapi.exceptions.CrdWebException
 import uk.gov.justice.digital.hmpps.calculatereleasedatesapi.model.Agency
 import uk.gov.justice.digital.hmpps.calculatereleasedatesapi.model.CaseLoad
 import uk.gov.justice.digital.hmpps.calculatereleasedatesapi.model.NomisCalculationReason
@@ -124,6 +128,50 @@ class PrisonServiceTest {
     assertThat(keyDates).isEqualTo("Booking (123456) not found or has no calculations".left())
 
     verify(prisonApiClient, never()).getOffenderKeyDates(bookingId)
+  }
+
+  @Test
+  fun `should get offender key dates for bookings from CRDS db in one query if feature toggle is on`() {
+    val withCalculation = LegacySentenceCalculation.fromDto(aMinimalLegacySentenceCalculationDto(), null).copy(bookingId = 123456L)
+    val withoutCalculation = 7654321L
+    whenever(legacySentenceCalculationRepository.findLatestByBookingIdIn(listOf(withCalculation.bookingId, withoutCalculation))).thenReturn(listOf(withCalculation))
+
+    val keyDates = getPrisonService(FeatureToggles(useCrdsAsSourceOfDates = true)).getLatestOffenderKeyDates(listOf(withCalculation.bookingId, withoutCalculation))
+
+    assertThat(keyDates).isEqualTo(
+      mapOf(
+        withCalculation.bookingId to withCalculation.toOffenderKeyDates(),
+        withoutCalculation to null,
+      ),
+    )
+    verify(legacySentenceCalculationRepository).findLatestByBookingIdIn(listOf(withCalculation.bookingId, withoutCalculation))
+    verify(prisonApiClient, never()).getOffenderKeyDates(any<Long>())
+  }
+
+  @Test
+  fun `should get offender key dates for bookings from prison API if feature toggle is off`() {
+    val firstBookingId = 123456L
+    val secondBookingId = 7654321L
+    val expected = OffenderKeyDates(reasonCode = "NEW", calculatedAt = LocalDateTime.now(), calculatedByUserId = "username")
+    whenever(prisonApiClient.getOffenderKeyDates(firstBookingId)).thenReturn(expected.right())
+    whenever(prisonApiClient.getOffenderKeyDates(secondBookingId)).thenReturn("Booking ($secondBookingId) not found or has no calculations".left())
+
+    val keyDates = getPrisonService(FeatureToggles(useCrdsAsSourceOfDates = false)).getLatestOffenderKeyDates(listOf(firstBookingId, secondBookingId))
+
+    assertThat(keyDates).isEqualTo(mapOf(firstBookingId to expected, secondBookingId to null))
+    verify(legacySentenceCalculationRepository, never()).findLatestByBookingIdIn(any())
+  }
+
+  @Test
+  fun `should fail the booking lookup when prison API cannot load a booking`() {
+    val bookingId = 123456L
+    whenever(prisonApiClient.getOffenderKeyDates(bookingId)).thenReturn("Booking ($bookingId) could not be loaded for an unknown reason. Status 500".left())
+
+    val exception = assertThrows<CrdWebException> {
+      getPrisonService(FeatureToggles(useCrdsAsSourceOfDates = false)).getLatestOffenderKeyDates(listOf(bookingId))
+    }
+
+    assertThat(exception.status).isEqualTo(HttpStatus.INTERNAL_SERVER_ERROR)
   }
 
   @Test

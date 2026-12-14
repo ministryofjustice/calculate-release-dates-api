@@ -26,6 +26,20 @@ interface LegacySentenceCalculationRepository : JpaRepository<LegacySentenceCalc
 
   fun findFirstByBookingIdOrderByCalculationDateDesc(bookingId: Long): LegacySentenceCalculation?
 
+  @Query(
+    """
+        SELECT calculation
+        FROM LegacySentenceCalculation calculation
+        WHERE calculation.bookingId IN :bookingIds
+          AND calculation.calculationDate = (
+            SELECT MAX(latest.calculationDate)
+            FROM LegacySentenceCalculation latest
+            WHERE latest.bookingId = calculation.bookingId
+          )
+    """,
+  )
+  fun findLatestByBookingIdIn(bookingIds: Collection<Long>): List<LegacySentenceCalculation>
+
   fun findFirstByPrisonerIdOrderByCalculationDateDesc(prisonerId: String): LegacySentenceCalculation?
 
   fun findByPrisonerIdAndBookingIdOrderByCalculationDateDesc(prisonerId: String, bookingId: Long): List<LegacySentenceCalculation>

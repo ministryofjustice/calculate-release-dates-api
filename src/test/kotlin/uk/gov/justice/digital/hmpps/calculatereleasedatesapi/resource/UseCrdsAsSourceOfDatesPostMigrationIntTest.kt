@@ -9,6 +9,7 @@ import org.springframework.boot.test.context.SpringBootTest.WebEnvironment.RANDO
 import org.springframework.http.MediaType.APPLICATION_JSON
 import org.springframework.test.context.jdbc.Sql
 import org.springframework.test.web.reactive.server.expectBody
+import uk.gov.justice.digital.hmpps.calculatereleasedatesapi.entity.LegacySentenceCalculation
 import uk.gov.justice.digital.hmpps.calculatereleasedatesapi.entity.LegacySentenceCalculationTest.Companion.aFullyCompletedLegacySentenceCalculationDto
 import uk.gov.justice.digital.hmpps.calculatereleasedatesapi.entity.LegacySentenceCalculationTest.Companion.aMinimalLegacySentenceCalculationDto
 import uk.gov.justice.digital.hmpps.calculatereleasedatesapi.enumerations.ReleaseDateType
@@ -24,8 +25,11 @@ import uk.gov.justice.digital.hmpps.calculatereleasedatesapi.model.OperativeSent
 import uk.gov.justice.digital.hmpps.calculatereleasedatesapi.model.OperativeSentenceEnvelopeSource
 import uk.gov.justice.digital.hmpps.calculatereleasedatesapi.model.PrisonerReleaseDates
 import uk.gov.justice.digital.hmpps.calculatereleasedatesapi.model.ReleaseDateValue
+import uk.gov.justice.digital.hmpps.calculatereleasedatesapi.model.ReleaseDatesBulkResponse
+import uk.gov.justice.digital.hmpps.calculatereleasedatesapi.model.ReleaseDatesRequest
 import uk.gov.justice.digital.hmpps.calculatereleasedatesapi.model.ReleaseDatesSource
 import uk.gov.justice.digital.hmpps.calculatereleasedatesapi.model.ReleaseDatesSourceType
+import uk.gov.justice.digital.hmpps.calculatereleasedatesapi.model.external.LatestBooking
 import uk.gov.justice.digital.hmpps.calculatereleasedatesapi.model.external.PrisonerDetails
 import uk.gov.justice.digital.hmpps.calculatereleasedatesapi.model.migration.LegacySentenceCalculationMigrationRequest
 import uk.gov.justice.digital.hmpps.calculatereleasedatesapi.model.migration.LegacySentenceCalculationToCrdsMappingResult
@@ -224,6 +228,76 @@ class UseCrdsAsSourceOfDatesPostMigrationIntTest(private val mockPrisonService: 
       .returnResult().responseBody!!
     assertThat(operativeSentenceEnvelope.sentenceEnvelopeSource).isEqualTo(OperativeSentenceEnvelopeSource.NOMIS)
   }
+
+  @Test
+  fun `loads the latest key dates for each booking in one query`() {
+    val oldCalc = calculation(nomisCalculationId = 501, bookingId = 501, prisonerId = "A5010AA", calculationDate = LocalDateTime.of(2019, 1, 1, 0, 0), sentenceExpiryDate = LocalDate.of(2020, 1, 1))
+    val latestCalc = calculation(nomisCalculationId = 502, bookingId = 501, prisonerId = "A5010AA", calculationDate = LocalDateTime.of(2021, 6, 1, 0, 0), sentenceExpiryDate = LocalDate.of(2024, 1, 1))
+    val otherBookingCalc = calculation(nomisCalculationId = 503, bookingId = 503, prisonerId = "B5030BB", calculationDate = LocalDateTime.of(2022, 1, 1, 0, 0), sentenceExpiryDate = LocalDate.of(2025, 5, 5))
+    val noCalculationPrisoner = "C3456DE"
+    legacySentenceCalculationRepository.saveAll(listOf(oldCalc, latestCalc, otherBookingCalc))
+    mockPrisonService.stubLatestBookingIds(
+      listOf(
+        LatestBooking("A5010AA", 501),
+        LatestBooking("B5030BB", 503),
+        LatestBooking(noCalculationPrisoner, 999),
+      ),
+    )
+
+    val response = getReleaseDates(listOf("A5010AA", "B5030BB", noCalculationPrisoner, "Z9999ZZ"))
+
+    assertThat(response).isEqualTo(
+      ReleaseDatesBulkResponse(
+        releaseDates = listOf(
+          PrisonerReleaseDates(
+            prisonerNumber = "A5010AA",
+            source = ReleaseDatesSource(ReleaseDatesSourceType.BOOKING, 501),
+            dates = listOf(ReleaseDateValue(ReleaseDateType.SED, LocalDate.of(2024, 1, 1))),
+          ),
+          PrisonerReleaseDates(
+            prisonerNumber = "B5030BB",
+            source = ReleaseDatesSource(ReleaseDatesSourceType.BOOKING, 503),
+            dates = listOf(ReleaseDateValue(ReleaseDateType.SED, LocalDate.of(2025, 5, 5))),
+          ),
+          PrisonerReleaseDates(
+            prisonerNumber = noCalculationPrisoner,
+            source = ReleaseDatesSource(ReleaseDatesSourceType.BOOKING, 999),
+            dates = emptyList(),
+          ),
+        ),
+        notFound = listOf("Z9999ZZ"),
+      ),
+    )
+  }
+
+  private fun calculation(
+    nomisCalculationId: Long,
+    bookingId: Long,
+    prisonerId: String,
+    calculationDate: LocalDateTime,
+    sentenceExpiryDate: LocalDate,
+  ) = LegacySentenceCalculation.fromDto(
+    aMinimalLegacySentenceCalculationDto().copy(
+      nomisCalculationId = nomisCalculationId,
+      bookingId = bookingId,
+      prisonerId = prisonerId,
+      calculationDate = calculationDate,
+      sedCalculatedDate = sentenceExpiryDate,
+    ),
+    null,
+  )
+
+  private fun getReleaseDates(prisonerNumbers: List<String>) = webTestClient.post()
+    .uri("/person/release-dates")
+    .contentType(APPLICATION_JSON)
+    .accept(APPLICATION_JSON)
+    .headers(setAuthorisation(roles = listOf("CALCULATE_RELEASE_DATES__RELEASE_DATES__RO")))
+    .bodyValue(ReleaseDatesRequest(prisonerNumbers))
+    .exchange()
+    .expectStatus().isOk
+    .expectHeader().contentType(APPLICATION_JSON)
+    .expectBody<ReleaseDatesBulkResponse>()
+    .returnResult().responseBody!!
 
   private fun getReleaseDates() = webTestClient.get()
     .uri("/person/$PRISONER_ID/release-dates")
