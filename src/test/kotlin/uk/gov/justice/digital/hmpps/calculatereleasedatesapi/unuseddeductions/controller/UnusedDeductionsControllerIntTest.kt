@@ -205,6 +205,7 @@ class UnusedDeductionsControllerIntTest(private val mockManageOffencesClient: Mo
       .returnResult().responseBody!!
 
     Assertions.assertThat(calculation.validationMessages).contains(ValidationMessage(ValidationCode.REMAND_ON_OR_AFTER_SENTENCE_DATE, listOf("2021-02-01", " C2", " at Birmingham Crown Court", "CS00011", "Act as child minder while disqualified from registration as a child minder")))
+    Assertions.assertThat(calculation.validationMessages[0].message).isEqualTo("The from or to date of the remand period for Court case C2 at Birmingham Crown Court for offence CS00011 Act as child minder while disqualified from registration as a child minder must be earlier than the sentence date 2021-02-01")
   }
 
   @Test
@@ -235,6 +236,7 @@ class UnusedDeductionsControllerIntTest(private val mockManageOffencesClient: Mo
       .returnResult().responseBody!!
 
     Assertions.assertThat(calculation.validationMessages).contains(ValidationMessage(ValidationCode.REMAND_ON_OR_AFTER_SENTENCE_DATE, listOf("2021-02-01", " C2", " at Birmingham Crown Court", "CS00011", "Act as child minder while disqualified from registration as a child minder")))
+    Assertions.assertThat(calculation.validationMessages[0].message).isEqualTo("The from or to date of the remand period for Court case C2 at Birmingham Crown Court for offence CS00011 Act as child minder while disqualified from registration as a child minder must be earlier than the sentence date 2021-02-01")
   }
 
   @Test
