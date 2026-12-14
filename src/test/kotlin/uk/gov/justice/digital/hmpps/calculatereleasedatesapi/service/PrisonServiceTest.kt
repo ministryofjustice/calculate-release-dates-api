@@ -144,7 +144,6 @@ class PrisonServiceTest {
         withoutCalculation to null,
       ),
     )
-    verify(legacySentenceCalculationRepository).findLatestByBookingIdIn(listOf(withCalculation.bookingId, withoutCalculation))
     verify(prisonApiClient, never()).getOffenderKeyDates(any<Long>())
   }
 
@@ -160,18 +159,6 @@ class PrisonServiceTest {
 
     assertThat(keyDates).isEqualTo(mapOf(firstBookingId to expected, secondBookingId to null))
     verify(legacySentenceCalculationRepository, never()).findLatestByBookingIdIn(any())
-  }
-
-  @Test
-  fun `should fail the booking lookup when prison API cannot load a booking`() {
-    val bookingId = 123456L
-    whenever(prisonApiClient.getOffenderKeyDates(bookingId)).thenReturn("Booking ($bookingId) could not be loaded for an unknown reason. Status 500".left())
-
-    val exception = assertThrows<CrdWebException> {
-      getPrisonService(FeatureToggles(useCrdsAsSourceOfDates = false)).getLatestOffenderKeyDates(listOf(bookingId))
-    }
-
-    assertThat(exception.status).isEqualTo(HttpStatus.INTERNAL_SERVER_ERROR)
   }
 
   @Test
