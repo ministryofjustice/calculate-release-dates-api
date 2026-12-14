@@ -25,7 +25,6 @@ generic-service:
     AGENCY-REGISTER_API_URL: https://agency-register-preprod.hmpps.service.justice.gov.uk
     ADJUSTMENTS_UI_URL: https://adjust-release-dates-preprod.hmpps.service.justice.gov.uk
     ADULT_HDC_SUSPENDED: "false"
-    USE_AGENCY_REGISTER_FOR_PRISON_NAMES: "true"
 
   serviceAccountName: calculate-release-dates-api-preprod
 
