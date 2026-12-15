@@ -125,6 +125,7 @@ class LegacySentenceCalculationServiceTest {
 
     verify(legacySentenceCalculationRepository).saveAndFlush(expectedMinimalEntity)
     verify(legacySentenceCalculationRepository).saveAndFlush(expectedFullyCompleteEntity)
+    verify(calculationRequestRepository).hideOrphanedConfirmedCalculationRequests("AB1234C")
     val calculationRequest = argumentCaptor<CalculationRequest>()
     verify(calculationRequestRepository).saveAndFlush(calculationRequest.capture())
     assertThat(calculationRequest.firstValue.reasonForCalculation).isEqualTo(newReason)
