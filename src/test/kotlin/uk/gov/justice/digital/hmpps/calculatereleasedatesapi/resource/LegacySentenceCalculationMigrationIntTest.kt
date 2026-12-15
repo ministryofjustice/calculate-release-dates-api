@@ -10,6 +10,7 @@ import org.springframework.test.web.reactive.server.expectBody
 import org.springframework.test.web.reactive.server.expectBodyList
 import uk.gov.justice.digital.hmpps.calculatereleasedatesapi.entity.LegacySentenceCalculationTest.Companion.aFullyCompletedLegacySentenceCalculationDto
 import uk.gov.justice.digital.hmpps.calculatereleasedatesapi.entity.LegacySentenceCalculationTest.Companion.aMinimalLegacySentenceCalculationDto
+import uk.gov.justice.digital.hmpps.calculatereleasedatesapi.enumerations.CalculationStatus
 import uk.gov.justice.digital.hmpps.calculatereleasedatesapi.enumerations.ReleaseDateType
 import uk.gov.justice.digital.hmpps.calculatereleasedatesapi.integration.IntegrationTestBase
 import uk.gov.justice.digital.hmpps.calculatereleasedatesapi.integration.wiremock.MockPrisonService
@@ -145,12 +146,19 @@ class LegacySentenceCalculationMigrationIntTest(private val mockPrisonService: M
     val overview = getPrisonerOverview(PRISONER_ID)
     assertThat(overview.latestCalculation?.dates).isNotEmpty
 
-    val calculationRequest = calculationRequestRepository.findById(nomisCalcMappingResult.crdsCalculationId!!).get()
-    assertThat(calculationRequest.reasonForCalculation?.displayName).isEqualTo("Correcting an earlier sentence")
-    assertThat(calculationRequest.otherReasonForCalculation).isNull()
+    val newCalculationRequest = calculationRequestRepository.findById(nomisCalcMappingResult.crdsCalculationId!!).get()
+    assertThat(newCalculationRequest.reasonForCalculation?.displayName).isEqualTo("Correcting an earlier sentence")
+    assertThat(newCalculationRequest.otherReasonForCalculation).isNull()
+    assertThat(newCalculationRequest.calculationStatus).isEqualTo(CalculationStatus.CONFIRMED.name)
 
-    val calculationOutcomes = calculationOutcomeRepository.findByCalculationRequestId(nomisCalcMappingResult.crdsCalculationId!!)
+    val calculationOutcomes = calculationOutcomeRepository.findByCalculationRequestId(nomisCalcMappingResult.crdsCalculationId)
     assertThat(calculationOutcomes).hasSize(19)
+
+    val prelimCalcRequest = calculationRequestRepository.findById(prelim.calculationRequestId).get()
+    assertThat(prelimCalcRequest.calculationStatus).isEqualTo(CalculationStatus.PRELIMINARY.name)
+
+    val confirmedCalcRequest = calculationRequestRepository.findById(confirmed.calculationRequestId).get()
+    assertThat(confirmedCalcRequest.calculationStatus).isEqualTo(CalculationStatus.CONFIRMED.name)
   }
 
   @Test
@@ -327,6 +335,27 @@ class LegacySentenceCalculationMigrationIntTest(private val mockPrisonService: M
     assertThat(persistedCalculationRequest.prisonerId).isEqualTo(CHANGED_PRISONER_ID)
     val persistedApprovedDates = approvedDatesSubmissionRepository.findByCalculationRequestId(confirmed.calculationRequestId)
     assertThat(persistedApprovedDates?.prisonerId).isEqualTo(CHANGED_PRISONER_ID)
+  }
+
+  @Test
+  fun `Will mark orphaned calculation requests as such post-migration`() {
+    val prelim = createPreliminaryCalculation(PRISONER_ID)
+    val confirmed = createConfirmCalculationForPrisoner(prelim.calculationRequestId)
+
+    val aNomisCalc = aMinimalLegacySentenceCalculationDto().copy(prisonerId = PRISONER_ID, calculationDate = LocalDateTime.of(2020, 1, 1, 10, 45))
+    val request = LegacySentenceCalculationMigrationRequest(listOf(aNomisCalc))
+
+    val response = migrateAPrisoner(request, PRISONER_ID)
+
+    val mappingResult = response.mappingResults.first()
+    assertThat(mappingResult.nomisCalculationId).isEqualTo(aNomisCalc.nomisCalculationId)
+
+    val legacySentenceCalculationsFromDb = legacySentenceCalculationRepository.getByPrisonerId(PRISONER_ID)
+    assertThat(legacySentenceCalculationsFromDb).hasSize(1)
+    assertThat(legacySentenceCalculationsFromDb.find { it.nomisCalculationId == aNomisCalc.nomisCalculationId }).isNotNull
+
+    val confirmedCalcRequest = calculationRequestRepository.findById(confirmed.calculationRequestId).get()
+    assertThat(confirmedCalcRequest.calculationStatus).isEqualTo(CalculationStatus.ORPHANED.name)
   }
 
   private fun stubKeyDates(calc: LegacySentenceCalculationDto) {
