@@ -10,8 +10,11 @@ import uk.gov.justice.digital.hmpps.calculatereleasedatesapi.integration.wiremoc
 import uk.gov.justice.digital.hmpps.calculatereleasedatesapi.model.OffenderKeyDates
 import uk.gov.justice.digital.hmpps.calculatereleasedatesapi.model.PrisonerReleaseDates
 import uk.gov.justice.digital.hmpps.calculatereleasedatesapi.model.ReleaseDateValue
+import uk.gov.justice.digital.hmpps.calculatereleasedatesapi.model.ReleaseDatesBulkResponse
+import uk.gov.justice.digital.hmpps.calculatereleasedatesapi.model.ReleaseDatesRequest
 import uk.gov.justice.digital.hmpps.calculatereleasedatesapi.model.ReleaseDatesSource
 import uk.gov.justice.digital.hmpps.calculatereleasedatesapi.model.ReleaseDatesSourceType
+import uk.gov.justice.digital.hmpps.calculatereleasedatesapi.model.external.LatestBooking
 import uk.gov.justice.digital.hmpps.calculatereleasedatesapi.model.external.PrisonerDetails
 import java.time.LocalDate
 import java.time.LocalDateTime
@@ -74,6 +77,60 @@ class PrisonerReleaseDatesIntTest(private val mockPrisonService: MockPrisonServi
         prisonerNumber = PRISONER_WITH_NO_CALCULATION,
         source = ReleaseDatesSource(ReleaseDatesSourceType.BOOKING, NO_CALCULATION_BOOKING_ID),
         dates = emptyList(),
+      ),
+    )
+  }
+
+  @Test
+  fun `returns release dates for passed in prisoners and omits prisoners with no booking`() {
+    mockPrisonService.stubLatestBookingIds(
+      listOf(
+        LatestBooking(PRISONER_NUMBER, BOOKING_ID),
+        LatestBooking(PRISONER_WITH_NO_CALCULATION, NO_CALCULATION_BOOKING_ID),
+      ),
+    )
+    mockPrisonService.stubKeyDates(
+      BOOKING_ID,
+      OffenderKeyDates(
+        reasonCode = "NEW",
+        calculatedAt = LocalDateTime.of(2026, 1, 2, 10, 30),
+        calculatedByUserId = "username",
+        conditionalReleaseDate = LocalDate.of(2027, 6, 15),
+        sentenceExpiryDate = LocalDate.of(2027, 12, 15),
+      ),
+    )
+    mockPrisonService.stubKeyDatesNotFound(NO_CALCULATION_BOOKING_ID)
+
+    val response = webTestClient.post()
+      .uri("/person/release-dates")
+      .contentType(MediaType.APPLICATION_JSON)
+      .accept(MediaType.APPLICATION_JSON)
+      .headers(setAuthorisation(roles = listOf("CALCULATE_RELEASE_DATES__RELEASE_DATES__RO")))
+      .bodyValue(ReleaseDatesRequest(listOf(PRISONER_NUMBER, PRISONER_WITH_NO_CALCULATION, "Z9999ZZ")))
+      .exchange()
+      .expectStatus().isOk
+      .expectHeader().contentType(MediaType.APPLICATION_JSON)
+      .expectBody<ReleaseDatesBulkResponse>()
+      .returnResult().responseBody!!
+
+    assertThat(response).isEqualTo(
+      ReleaseDatesBulkResponse(
+        releaseDates = listOf(
+          PrisonerReleaseDates(
+            prisonerNumber = PRISONER_NUMBER,
+            source = ReleaseDatesSource(ReleaseDatesSourceType.BOOKING, BOOKING_ID),
+            dates = listOf(
+              ReleaseDateValue(ReleaseDateType.SED, LocalDate.of(2027, 12, 15)),
+              ReleaseDateValue(ReleaseDateType.CRD, LocalDate.of(2027, 6, 15)),
+            ),
+          ),
+          PrisonerReleaseDates(
+            prisonerNumber = PRISONER_WITH_NO_CALCULATION,
+            source = ReleaseDatesSource(ReleaseDatesSourceType.BOOKING, NO_CALCULATION_BOOKING_ID),
+            dates = emptyList(),
+          ),
+        ),
+        notFound = listOf("Z9999ZZ"),
       ),
     )
   }
