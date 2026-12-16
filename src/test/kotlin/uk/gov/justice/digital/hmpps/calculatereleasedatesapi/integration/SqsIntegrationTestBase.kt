@@ -6,7 +6,7 @@ import org.assertj.core.api.Assertions.assertThat
 import org.awaitility.kotlin.atMost
 import org.awaitility.kotlin.await
 import org.awaitility.kotlin.matches
-import org.awaitility.kotlin.untilAsserted
+import org.awaitility.kotlin.untilAssertedOrTimeout
 import org.awaitility.kotlin.untilCallTo
 import org.junit.jupiter.api.BeforeEach
 import org.springframework.beans.factory.annotation.Autowired
@@ -61,7 +61,7 @@ class SqsIntegrationTestBase : IntegrationTestBase() {
   }
 
   fun waitForAllCalculationEventsToBePublished(vararg expectedPrisonerIds: String) {
-    await.atMost(30.seconds) untilAsserted {
+    await atMost 30.seconds untilAssertedOrTimeout {
       assertThat(testCrdsDomainEventListener.getReceivedEvents()).containsExactlyInAnyOrder(*expectedPrisonerIds)
     }
   }
