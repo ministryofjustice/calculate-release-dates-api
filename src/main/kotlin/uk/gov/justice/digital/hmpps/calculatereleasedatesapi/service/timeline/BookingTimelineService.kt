@@ -292,12 +292,7 @@ class BookingTimelineService(
   private fun getCalculationsByDate(sentences: List<CalculableSentence>, futureData: TimelineFutureData, externalMovements: List<ExternalMovement>): Map<LocalDate, List<TimelineCalculationEvent>> {
     val sentenceParts = sentences.flatMap { it.sentenceParts() }
     return (
-      sentenceParts.flatMap { part ->
-        listOfNotNull(
-          if (part.consecutiveSentenceUUIDs.isNotEmpty()) SimpleSnapshotTimelineCalculationEvent(part.sentencedAt, SnapshotName.BEFORE_IMPOSING_SENTENCE_CONSECUTIVELY) else null,
-          SentenceTimelineCalculationEvent(part.sentencedAt),
-        )
-      } +
+      sentenceParts.map { part -> SentenceTimelineCalculationEvent(part.sentencedAt) } +
         futureData.additional.map { AwardedAdjustmentTimelineCalculationEvent(it.appliesToSentencesFrom, TimelineCalculationType.ADDITIONAL_DAYS) } +
         futureData.restored.map { AwardedAdjustmentTimelineCalculationEvent(it.appliesToSentencesFrom, TimelineCalculationType.RESTORATION_DAYS) } +
         futureData.ual.map { UALTimelineCalculationEvent(it.appliesToSentencesFrom) } +
