@@ -25,8 +25,8 @@ enum class ValidationCode(val message: String, val validationType: ValidationTyp
   DTO_RECALL("A DTO SEC104 or SEC105 has a breach term.", UNSUPPORTED_CALCULATION), // can still be used when parsing historic comparisons
   A_FINE_SENTENCE_MISSING_FINE_AMOUNT($$"Sentence starting on %1$s in Court case%2$s%3$s for offence %4$s must include a fine amount", ValidationType.VALIDATION, ValidationMessageContentType.PLAIN_TEXT, ValidationFixSource.COURT_CASES),
   A_FINE_SENTENCE_WITH_PAYMENTS("Any of the fine amount for a default term has been paid.", UNSUPPORTED_CALCULATION),
-  CUSTODIAL_PERIOD_EXTINGUISHED_REMAND("The release date cannot be before the sentence date. Go back to NOMIS and reduce the amount of remand entered"),
-  CUSTODIAL_PERIOD_EXTINGUISHED_TAGGED_BAIL("The release date cannot be before the sentence date. Go back to NOMIS and reduce the amount of tagged bail entered"),
+  CUSTODIAL_PERIOD_EXTINGUISHED_REMAND("The amount of remand exceeds the custodial period.", ValidationType.VALIDATION, ValidationMessageContentType.PLAIN_TEXT, ValidationFixSource.ADJUSTMENTS),
+  CUSTODIAL_PERIOD_EXTINGUISHED_TAGGED_BAIL("The amount of remand and tagged bail exceeds the custodial period.", ValidationType.VALIDATION, ValidationMessageContentType.PLAIN_TEXT, ValidationFixSource.ADJUSTMENTS),
 
   // replaces CUSTODIAL_PERIOD_EXTINGUISHED_REMAND and CUSTODIAL_PERIOD_EXTINGUISHED_TAGGED_BAIL which are maintained for historic bulk calcs
   RELEASE_DATE_BEFORE_SENTENCE_DATE("The amount of %s exceeds the custodial period. Update the unused deductions in the <a href=\"%s/%s/manual-unused-deductions/days/edit\">Adjustments service</a>.", ValidationType.VALIDATION_FIXABLE_IN_DPS, ValidationMessageContentType.HTML),
@@ -66,9 +66,9 @@ enum class ValidationCode(val message: String, val validationType: ValidationTyp
   OFFENCE_MISSING_DATE("Court case %s NOMIS line reference %s must include an offence date."),
   OFFENCE_DATE_OVER_OR_UNDER_100_YEARS_AGO("Court case %s NOMIS line reference %s offence date must be between %s and %s"),
   PRISONER_SUBJECT_TO_PTD("Prisoner has PTD alert after PCSC commencement date, this is unsupported", UNSUPPORTED_CALCULATION),
-  REMAND_FROM_TO_DATES_REQUIRED("Remand periods must have a from and to date."),
-  REMAND_OVERLAPS_WITH_REMAND("Remand time can only be added once, it can cannot overlap with other remand dates."),
-  REMAND_OVERLAPS_WITH_SENTENCE("Remand time cannot be credited when a custodial sentence is being served."),
+  REMAND_FROM_TO_DATES_REQUIRED("Remand periods must have a from and to date.", ValidationType.VALIDATION, ValidationMessageContentType.PLAIN_TEXT, ValidationFixSource.ADJUSTMENTS),
+  REMAND_OVERLAPS_WITH_REMAND("Remand time can only be added once, it can cannot overlap with other remand dates.", ValidationType.VALIDATION, ValidationMessageContentType.PLAIN_TEXT, ValidationFixSource.ADJUSTMENTS),
+  REMAND_OVERLAPS_WITH_SENTENCE("Remand time cannot be credited when a custodial sentence is being served.", ValidationType.VALIDATION, ValidationMessageContentType.PLAIN_TEXT, ValidationFixSource.ADJUSTMENTS),
   SEC236A_SENTENCE_TYPE_INCORRECT($$"The sentence type for Court case%2$s%3$s for offence %4$s is invalid for the sentence date %1$s entered.", ValidationType.VALIDATION, ValidationMessageContentType.PLAIN_TEXT, ValidationFixSource.COURT_CASES),
   SEC_91_SENTENCE_TYPE_INCORRECT($$"The sentence type for Court case%2$s%3$s for offence %4$s is invalid for the sentence date %1$s entered.", ValidationType.VALIDATION, ValidationMessageContentType.PLAIN_TEXT, ValidationFixSource.COURT_CASES),
   SENTENCE_HAS_MULTIPLE_TERMS($$"Court case%2$s%3$s for offence %4$s must only have one term.", ValidationType.VALIDATION, ValidationMessageContentType.PLAIN_TEXT, ValidationFixSource.COURT_CASES),
@@ -138,7 +138,7 @@ enum class ValidationCode(val message: String, val validationType: ValidationTyp
       " Any offences under this act must be on or after 01 December 2020.\n Change the offence date or choose a relevant offence.",
   ),
   SE2020_INVALID_OFFENCE_COURT_DETAIL("Court case %s NOMIS line reference %s offence date is before the offence became law. Change the offence date or choose a relevant offence."),
-  REMAND_ON_OR_AFTER_SENTENCE_DATE("The 'From' or 'To' date of the remand period must be earlier than the sentence date for court case %s NOMIS line reference %s."),
+  REMAND_ON_OR_AFTER_SENTENCE_DATE($$"The from or to date of the remand period for Court case%2$s%3$s for offence %4$s must be earlier than the sentence date %1$s", ValidationType.VALIDATION, ValidationMessageContentType.PLAIN_TEXT, ValidationFixSource.ADJUSTMENTS),
   DATES_MISSING_REQUIRED_TYPE("You cannot select a %s and a %s without a %s"),
   DATES_PAIRINGS_INVALID("%s and %s cannot be selected together"),
   CONCURRENT_CONSECUTIVE_SENTENCES_DURATION("%s years %s months %s weeks %s days", CONCURRENT_CONSECUTIVE),
