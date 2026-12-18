@@ -10,7 +10,7 @@ services:
       - POSTGRES_USER=calculate_release_dates
       - POSTGRES_DB=calculate_release_dates
   localstack:
-    image: localstack/localstack:3
+    image: localstack/localstack:4
     networks:
       - hmpps
     ports:
