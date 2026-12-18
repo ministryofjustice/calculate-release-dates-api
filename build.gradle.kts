@@ -258,3 +258,16 @@ val compileKotlin: KotlinCompile by tasks
 compileKotlin.compilerOptions {
   freeCompilerArgs.set(listOf("-Xannotation-default-target=param-property"))
 }
+
+val testSuite = testing.suites.named<JvmTestSuite>("test")
+
+tasks.named<Test>("test") {
+  exclude("**/InitialiseDatabase.class")
+}
+
+tasks.register<Test>("initialiseDatabase") {
+  testClassesDirs = files(testSuite.map { it.sources.output.classesDirs })
+  classpath = files(testSuite.map { it.sources.runtimeClasspath })
+  include("**/InitialiseDatabase.class")
+  onlyIf { gradle.startParameter.taskNames.contains("initialiseDatabase") }
+}
