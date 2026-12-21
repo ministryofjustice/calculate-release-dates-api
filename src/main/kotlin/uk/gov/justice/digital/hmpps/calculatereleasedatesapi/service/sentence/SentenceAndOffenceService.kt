@@ -56,7 +56,7 @@ class SentenceAndOffenceService(
 
   fun hasOffencesExcludedFromProgressionModelNotIncludingSchedule13Part3(prisonerId: String): Boolean {
     val prisonerDetails = prisonService.getOffenderDetail(prisonerId)
-    val sentencesAndOffences = prisonService.getSentencesAndOffences(prisonerDetails.bookingId)
+    val sentencesAndOffences = prisonService.getSentencesAndOffences(prisonerDetails.bookingId())
     return sentencesAndOffences.any { it.sdsReleaseArrangements != null && SDSEarlyReleaseExclusionType.SA2026_PROGRESSION_MODEL_SCHEDULE in it.sdsReleaseArrangements.sdsEarlyReleaseExclusions }
   }
 }

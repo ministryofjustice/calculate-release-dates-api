@@ -54,7 +54,7 @@ class ThingsToDoService(
     }
 
     val latestConfirmedCalculation = calculationRequestRepository.findFirstByBookingIdAndCalculationStatusOrderByCalculatedAtDesc(
-      bookingId = prisonerDetails.bookingId,
+      bookingId = prisonerDetails.bookingId(),
       status = CalculationStatus.CONFIRMED.name,
     )
 

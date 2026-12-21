@@ -64,7 +64,7 @@ class OperativeSentenceEnvelopeService(
   }
 
   private fun getLatestBookingFromPrisoner(prisonerId: String): Either<String, Long> = try {
-    prisonService.getOffenderDetail(prisonerId).bookingId.right()
+    prisonService.getOffenderDetail(prisonerId).bookingId?.right() ?: "No booking id for prisoner ($prisonerId)".left()
   } catch (e: WebClientResponseException) {
     if (HttpStatus.NOT_FOUND.isSameCodeAs(e.statusCode)) {
       "Prisoner ($prisonerId) could not be found".left()
