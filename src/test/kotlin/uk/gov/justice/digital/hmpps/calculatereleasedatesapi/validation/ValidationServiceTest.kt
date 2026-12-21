@@ -555,7 +555,7 @@ class ValidationServiceTest : SpringTestBase() {
         ValidationMessage(
           SENTENCE_HAS_NO_IMPRISONMENT_TERM,
           listOf(
-            FIRST_MAY_2021.toString(),
+            FIRST_MAY_2021.format(java.time.format.DateTimeFormatter.ofPattern("dd/MM/yyyy")),
             "",
             " at Bristol Crown Court",
             "A123456",
@@ -602,7 +602,7 @@ class ValidationServiceTest : SpringTestBase() {
         ValidationMessage(
           SENTENCE_HAS_NO_IMPRISONMENT_TERM,
           listOf(
-            FIRST_MAY_2021.toString(),
+            FIRST_MAY_2021.format(java.time.format.DateTimeFormatter.ofPattern("dd/MM/yyyy")),
             " $caseReference",
             " at Bristol Crown Court",
             "A123456",
@@ -688,7 +688,7 @@ class ValidationServiceTest : SpringTestBase() {
         ValidationMessage(
           SENTENCE_HAS_NO_LICENCE_TERM,
           listOf(
-            FIRST_MAY_2021.toString(),
+            FIRST_MAY_2021.format(java.time.format.DateTimeFormatter.ofPattern("dd/MM/yyyy")),
             "",
             " at Bristol Crown Court",
             "A123456",
@@ -893,7 +893,7 @@ class ValidationServiceTest : SpringTestBase() {
         ValidationMessage(
           EDS18_EDS21_EDSU18_SENTENCE_TYPE_INCORRECT,
           listOf(
-            ImportantDates.EDS18_SENTENCE_TYPES_START_DATE.minusDays(1).toString(),
+            ImportantDates.EDS18_SENTENCE_TYPES_START_DATE.minusDays(1).format(java.time.format.DateTimeFormatter.ofPattern("dd/MM/yyyy")),
             "",
             " at Bristol Crown Court",
             "A123456",
@@ -903,7 +903,7 @@ class ValidationServiceTest : SpringTestBase() {
         ValidationMessage(
           EDS18_EDS21_EDSU18_SENTENCE_TYPE_INCORRECT,
           listOf(
-            ImportantDates.EDS18_SENTENCE_TYPES_START_DATE.minusDays(1).toString(),
+            ImportantDates.EDS18_SENTENCE_TYPES_START_DATE.minusDays(1).format(java.time.format.DateTimeFormatter.ofPattern("dd/MM/yyyy")),
             "",
             " at Bristol Crown Court",
             "A123456",
@@ -913,7 +913,7 @@ class ValidationServiceTest : SpringTestBase() {
         ValidationMessage(
           EDS18_EDS21_EDSU18_SENTENCE_TYPE_INCORRECT,
           listOf(
-            ImportantDates.EDS18_SENTENCE_TYPES_START_DATE.minusDays(1).toString(),
+            ImportantDates.EDS18_SENTENCE_TYPES_START_DATE.minusDays(1).format(java.time.format.DateTimeFormatter.ofPattern("dd/MM/yyyy")),
             "",
             " at Bristol Crown Court",
             "A123456",
@@ -926,7 +926,7 @@ class ValidationServiceTest : SpringTestBase() {
     val resultList: List<ValidationMessage> = result
     resultList.forEach { validationMessage ->
       assertEquals(
-        "The sentence type for Court case at Bristol Crown Court for offence A123456 TEST OFFENCE 2 is invalid for the sentence date 2020-11-30 entered.",
+        "The sentence type for Court case at Bristol Crown Court for offence A123456 TEST OFFENCE 2 is invalid for the sentence date 30/11/2020 entered.",
         validationMessage.message,
       )
     }
@@ -997,7 +997,7 @@ class ValidationServiceTest : SpringTestBase() {
         ValidationMessage(
           EDS18_EDS21_EDSU18_SENTENCE_TYPE_INCORRECT,
           listOf(
-            ImportantDates.EDS18_SENTENCE_TYPES_START_DATE.minusDays(1).toString(),
+            ImportantDates.EDS18_SENTENCE_TYPES_START_DATE.minusDays(1).format(java.time.format.DateTimeFormatter.ofPattern("dd/MM/yyyy")),
             " $caseReference",
             " at Bristol Crown Court",
             "A123456",
@@ -1007,7 +1007,7 @@ class ValidationServiceTest : SpringTestBase() {
         ValidationMessage(
           EDS18_EDS21_EDSU18_SENTENCE_TYPE_INCORRECT,
           listOf(
-            ImportantDates.EDS18_SENTENCE_TYPES_START_DATE.minusDays(1).toString(),
+            ImportantDates.EDS18_SENTENCE_TYPES_START_DATE.minusDays(1).format(java.time.format.DateTimeFormatter.ofPattern("dd/MM/yyyy")),
             " $caseReference",
             " at Bristol Crown Court",
             "A123456",
@@ -1017,7 +1017,7 @@ class ValidationServiceTest : SpringTestBase() {
         ValidationMessage(
           EDS18_EDS21_EDSU18_SENTENCE_TYPE_INCORRECT,
           listOf(
-            ImportantDates.EDS18_SENTENCE_TYPES_START_DATE.minusDays(1).toString(),
+            ImportantDates.EDS18_SENTENCE_TYPES_START_DATE.minusDays(1).format(java.time.format.DateTimeFormatter.ofPattern("dd/MM/yyyy")),
             " $caseReference",
             " at Bristol Crown Court",
             "A123456",
@@ -1030,7 +1030,7 @@ class ValidationServiceTest : SpringTestBase() {
     val resultList: List<ValidationMessage> = result
     resultList.forEach { validationMessage ->
       assertEquals(
-        "The sentence type for Court case $caseReference at Bristol Crown Court for offence A123456 TEST OFFENCE 2 is invalid for the sentence date 2020-11-30 entered.",
+        "The sentence type for Court case $caseReference at Bristol Crown Court for offence A123456 TEST OFFENCE 2 is invalid for the sentence date 30/11/2020 entered.",
         validationMessage.message,
       )
     }
@@ -1077,7 +1077,7 @@ class ValidationServiceTest : SpringTestBase() {
         ValidationMessage(
           LASPO_AR_SENTENCE_TYPE_INCORRECT,
           listOf(
-            ImportantDates.LASPO_AR_SENTENCE_TYPES_END_DATE.plusDays(1).toString(),
+            ImportantDates.LASPO_AR_SENTENCE_TYPES_END_DATE.plusDays(1).format(java.time.format.DateTimeFormatter.ofPattern("dd/MM/yyyy")),
             "",
             " at Bristol Crown Court",
             "A123456",
@@ -1088,7 +1088,7 @@ class ValidationServiceTest : SpringTestBase() {
     )
 
     assertEquals(
-      "The sentence type for Court case at Bristol Crown Court for offence A123456 is invalid for the sentence date 2015-04-14 entered.",
+      "The sentence type for Court case at Bristol Crown Court for offence A123456 is invalid for the sentence date 14/04/2015 entered.",
       result[0].message,
     )
   }
@@ -1208,7 +1208,7 @@ class ValidationServiceTest : SpringTestBase() {
         ValidationMessage(
           SOPC18_SOPC21_SENTENCE_TYPE_INCORRECT,
           listOf(
-            ImportantDates.SEC_91_END_DATE.minusDays(1).toString(),
+            ImportantDates.SEC_91_END_DATE.minusDays(1).format(java.time.format.DateTimeFormatter.ofPattern("dd/MM/yyyy")),
             "",
             " at Bristol Crown Court",
             "A123456",
@@ -1218,7 +1218,7 @@ class ValidationServiceTest : SpringTestBase() {
         ValidationMessage(
           SOPC18_SOPC21_SENTENCE_TYPE_INCORRECT,
           listOf(
-            ImportantDates.SEC_91_END_DATE.minusDays(1).toString(),
+            ImportantDates.SEC_91_END_DATE.minusDays(1).format(java.time.format.DateTimeFormatter.ofPattern("dd/MM/yyyy")),
             "",
             " at Bristol Crown Court",
             "A123456",
@@ -1902,7 +1902,7 @@ class ValidationServiceTest : SpringTestBase() {
         ValidationMessage(
           A_FINE_SENTENCE_MISSING_FINE_AMOUNT,
           listOf(
-            FIRST_MAY_2021.toString(),
+            FIRST_MAY_2021.format(java.time.format.DateTimeFormatter.ofPattern("dd/MM/yyyy")),
             "",
             " at Bristol Crown Court",
             "A123456",
@@ -1913,7 +1913,7 @@ class ValidationServiceTest : SpringTestBase() {
     )
 
     assertEquals(
-      "Sentence starting on 2021-05-01 in Court case at Bristol Crown Court for offence A123456 must include a fine amount",
+      "Sentence starting on 01/05/2021 in Court case at Bristol Crown Court for offence A123456 must include a fine amount",
       result[0].message,
     )
   }
@@ -1952,7 +1952,7 @@ class ValidationServiceTest : SpringTestBase() {
         ValidationMessage(
           A_FINE_SENTENCE_MISSING_FINE_AMOUNT,
           listOf(
-            FIRST_MAY_2021.toString(),
+            FIRST_MAY_2021.format(java.time.format.DateTimeFormatter.ofPattern("dd/MM/yyyy")),
             " $caseReference",
             " at Bristol Crown Court",
             "A123456",
@@ -1963,7 +1963,7 @@ class ValidationServiceTest : SpringTestBase() {
     )
 
     assertEquals(
-      "Sentence starting on 2021-05-01 in Court case $caseReference at Bristol Crown Court for offence A123456 must include a fine amount",
+      "Sentence starting on 01/05/2021 in Court case $caseReference at Bristol Crown Court for offence A123456 must include a fine amount",
       result[0].message,
     )
   }
