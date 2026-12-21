@@ -26,6 +26,7 @@ generic-service:
     AGENCY-REGISTER_API_URL: https://agency-register-dev.hmpps.service.justice.gov.uk
     ADJUSTMENTS_UI_URL: https://adjustments-dev.hmpps.service.justice.gov.uk
     ADULT_HDC_SUSPENDED: "false"
+    USE_SYSTEM_TOKEN_TO_WRITE_TO_NOMIS: "true"
 
   # Switches off the allow list in the DEV env only.
   allowlist: null

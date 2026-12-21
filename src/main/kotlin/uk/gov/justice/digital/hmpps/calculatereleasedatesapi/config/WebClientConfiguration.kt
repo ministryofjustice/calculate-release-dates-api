@@ -5,11 +5,15 @@ import org.springframework.context.annotation.Bean
 import org.springframework.context.annotation.Configuration
 import org.springframework.http.HttpHeaders
 import org.springframework.security.oauth2.client.OAuth2AuthorizedClientManager
+import org.springframework.security.oauth2.client.OAuth2AuthorizedClientService
+import org.springframework.security.oauth2.client.registration.ClientRegistrationRepository
+import org.springframework.web.context.annotation.RequestScope
 import org.springframework.web.reactive.function.client.ClientRequest
 import org.springframework.web.reactive.function.client.ExchangeFilterFunction
 import org.springframework.web.reactive.function.client.ExchangeFunction
 import org.springframework.web.reactive.function.client.WebClient
 import uk.gov.justice.hmpps.kotlin.auth.authorisedWebClient
+import uk.gov.justice.hmpps.kotlin.auth.usernameAwareTokenRequestOAuth2AuthorizedClientManager
 
 @Configuration
 class WebClientConfiguration(
@@ -46,6 +50,30 @@ class WebClientConfiguration(
     builder: WebClient.Builder,
     authorizedClientManager: OAuth2AuthorizedClientManager,
   ): WebClient = builder.authorisedWebClient(authorizedClientManager, registrationId = "prison-api", url = prisonApiUri)
+
+  /**
+   * This [org.springframework.web.reactive.function.client.WebClient] constructs a custom
+   * [org.springframework.security.oauth2.client.OAuth2AuthorizedClientManager] for each request using
+   * the [uk.gov.justice.hmpps.kotlin.auth.usernameAwareTokenRequestOAuth2AuthorizedClientManager] method.
+   *
+   * The [org.springframework.security.oauth2.client.OAuth2AuthorizedClientManager] is configured to extract
+   * the authenticated principal on each request and inject it as the **username** parameter in the
+   * token request call.
+   */
+  @Bean
+  @RequestScope
+  fun usernameAwarePrisonApiWebClient(
+    clientRegistrationRepository: ClientRegistrationRepository,
+    oAuth2AuthorizedClientService: OAuth2AuthorizedClientService,
+    builder: WebClient.Builder,
+  ): WebClient = builder.authorisedWebClient(
+    usernameAwareTokenRequestOAuth2AuthorizedClientManager(
+      clientRegistrationRepository,
+      oAuth2AuthorizedClientService,
+    ),
+    registrationId = "prison-api",
+    url = prisonApiUri,
+  )
 
   @Bean
   fun prisonApiHealthWebClient(builder: WebClient.Builder): WebClient = builder.baseUrl(prisonApiUri).build()
