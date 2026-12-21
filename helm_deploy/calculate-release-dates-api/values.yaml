@@ -39,6 +39,7 @@ generic-service:
     ERS_ZERO_ENABLED: "true"
     USE_CRDS_AS_SOURCE_OF_DATES: "false"
     USE_AGENCY_REGISTER_FOR_PRISON_NAMES: "true"
+    USE_SYSTEM_TOKEN_TO_WRITE_TO_NOMIS: "false"
     # Remove below after Java4Shell is resolved
     JAVA_TOOL_OPTIONS: "-XX:+ExitOnOutOfMemoryError -XX:MaxRAMPercentage=50.0 -XX:-UseBASE64Intrinsics"
 
