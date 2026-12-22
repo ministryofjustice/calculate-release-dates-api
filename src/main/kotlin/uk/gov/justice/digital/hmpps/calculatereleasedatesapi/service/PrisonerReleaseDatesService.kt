@@ -53,7 +53,7 @@ class PrisonerReleaseDatesService(
   }
 
   private fun latestBookingId(prisonerNumber: String): Long = try {
-    prisonService.getOffenderDetail(prisonerNumber).bookingId
+    prisonService.getOffenderDetail(prisonerNumber).bookingId ?: throw CrdWebException("No booking id for $prisonerNumber", HttpStatus.NOT_FOUND)
   } catch (exception: WebClientResponseException) {
     if (HttpStatus.NOT_FOUND.isSameCodeAs(exception.statusCode)) {
       throw CrdWebException("Prisoner ($prisonerNumber) could not be found", HttpStatus.NOT_FOUND)
