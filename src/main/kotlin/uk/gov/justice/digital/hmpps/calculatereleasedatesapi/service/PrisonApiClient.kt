@@ -12,6 +12,7 @@ import org.springframework.web.reactive.function.client.WebClient
 import org.springframework.web.reactive.function.client.WebClientResponseException
 import reactor.core.publisher.Mono
 import uk.gov.justice.digital.hmpps.calculatereleasedatesapi.client.loggingRetry
+import uk.gov.justice.digital.hmpps.calculatereleasedatesapi.config.FeatureToggles
 import uk.gov.justice.digital.hmpps.calculatereleasedatesapi.model.Agency
 import uk.gov.justice.digital.hmpps.calculatereleasedatesapi.model.CaseLoad
 import uk.gov.justice.digital.hmpps.calculatereleasedatesapi.model.NomisCalculationReason
@@ -36,7 +37,9 @@ import java.time.LocalDate
 @Service
 class PrisonApiClient(
   @param:Qualifier("prisonApiUserAuthWebClient") private val userAuthWebClient: WebClient,
+  @param:Qualifier("usernameAwarePrisonApiWebClient") private val usernameAwarePrisonApiWebClient: WebClient,
   @param:Qualifier("prisonApiSystemAuthWebClient") private val systemAuthWebClient: WebClient,
+  private val featureToggles: FeatureToggles,
 ) {
   private inline fun <reified T : Any> typeReference() = object : ParameterizedTypeReference<T>() {}
   private val log = LoggerFactory.getLogger(this::class.java)
@@ -95,7 +98,12 @@ class PrisonApiClient(
 
   fun postReleaseDates(bookingId: Long, updateOffenderDates: UpdateOffenderDates) {
     log.info("Writing release dates to NOMIS for bookingId $bookingId")
-    userAuthWebClient.post()
+    val webclient = if (featureToggles.useSystemTokenToWriteToNomis) {
+      usernameAwarePrisonApiWebClient
+    } else {
+      userAuthWebClient
+    }
+    webclient.post()
       .uri("/api/offender-dates/$bookingId")
       .bodyValue(updateOffenderDates)
       .retrieve()
