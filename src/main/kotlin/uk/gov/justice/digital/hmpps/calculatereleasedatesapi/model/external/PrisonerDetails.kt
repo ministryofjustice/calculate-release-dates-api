@@ -6,7 +6,7 @@ import uk.gov.justice.digital.hmpps.calculatereleasedatesapi.util.isBeforeOrEqua
 import java.time.LocalDate
 
 data class PrisonerDetails(
-  val bookingId: Long,
+  val bookingId: Long?,
   val offenderNo: String,
   val firstName: String = "",
   val lastName: String = "",
@@ -16,6 +16,8 @@ data class PrisonerDetails(
   val assignedLivingUnit: AssignedLivingUnit? = null,
   val sentenceDetail: SentenceCalcDates? = null,
 ) {
+
+  fun bookingId(): Long = requireNotNull(bookingId) { "Required booking id but it was null" }
 
   fun activeAlerts(): List<Alert> = alerts.filter {
     it.dateCreated.isBeforeOrEqualTo(LocalDate.now()) &&

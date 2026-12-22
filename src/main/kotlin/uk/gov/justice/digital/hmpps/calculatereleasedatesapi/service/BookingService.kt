@@ -23,7 +23,7 @@ class BookingService {
       offender = offender,
       sentences = sentences,
       adjustments = adjustments,
-      bookingId = prisonerDetails.bookingId,
+      bookingId = prisonerDetails.bookingId(),
       returnToCustodyDate = calculationSourceData.returnToCustodyDate?.returnToCustodyDate,
       fixedTermRecallDetails = calculationSourceData.fixedTermRecallDetails,
       historicalTusedData = calculationSourceData.historicalTusedData,
