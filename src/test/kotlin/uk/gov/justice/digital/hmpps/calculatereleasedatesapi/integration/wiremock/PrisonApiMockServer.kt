@@ -256,6 +256,18 @@ class MockPrisonService(
     )
   }
 
+  fun stubPrisonerWithNoBooking(offenderNo: String) {
+    withStub(
+      get("/api/offenders/$offenderNo")
+        .willReturn(
+          aResponse()
+            .withHeader("Content-Type", "application/json")
+            .withBody("""{"offenderNo": "$offenderNo", "dateOfBirth": "2001-02-03"}""")
+            .withStatus(200),
+        ),
+    )
+  }
+
   fun stubPostOffenderDates(bookingId: Long): StubMapping = prisonApi.stubPostOffenderDates(bookingId)
 
   fun stubPostOffenderDatesFails(bookingId: Long): StubMapping = prisonApi.stubPostOffenderDatesFails(bookingId)

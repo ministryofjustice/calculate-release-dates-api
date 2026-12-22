@@ -121,7 +121,7 @@ class PrisonService(
   fun getCalculationsForAPrisonerId(prisonerId: String): List<SentenceCalculationSummary> {
     if (featureToggles.useCrdsAsSourceOfDates) {
       // limited to current booking as Prison API does that behind the scenes
-      val bookingId = getOffenderDetail(prisonerId).bookingId
+      val bookingId = getOffenderDetail(prisonerId).bookingId()
       return legacySentenceCalculationRepository.findByPrisonerIdAndBookingIdOrderByCalculationDateDesc(prisonerId, bookingId)
         .map { it.toSentenceCalculationSummary() }
     }
