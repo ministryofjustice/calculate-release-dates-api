@@ -41,7 +41,7 @@ class ValidationIntTest(private val mockManageOffencesClient: MockManageOffences
       listOf(
         ValidationMessage(
           ValidationCode.REMAND_OVERLAPS_WITH_SENTENCE,
-          arguments = listOf("2000-04-29", "2001-02-23", "2000-04-28", "2000-04-30"),
+          arguments = listOf("29/04/2000", "23/02/2001", "28/04/2000", "30/04/2000"),
         ),
       ),
     )
@@ -88,15 +88,15 @@ class ValidationIntTest(private val mockManageOffencesClient: MockManageOffences
         ValidationMessage(code = OFFENCE_DATE_AFTER_SENTENCE_RANGE_DATE, arguments = listOf("1", "2")),
         ValidationMessage(code = OFFENCE_MISSING_DATE, arguments = listOf("2", "1")),
         ValidationMessage(code = ZERO_IMPRISONMENT_TERM, arguments = listOf("2", "1")),
-        ValidationMessage(code = SENTENCE_HAS_MULTIPLE_TERMS, arguments = listOf("2021-02-05", "", "", "GBH", "Rape of a boy under 13 - SOA 2003")),
-        ValidationMessage(code = SEC_91_SENTENCE_TYPE_INCORRECT, arguments = listOf("2020-12-01", "", "", "GBH", "Rape of a boy under 13 - SOA 2003")),
-        ValidationMessage(code = SEC_91_SENTENCE_TYPE_INCORRECT, arguments = listOf("2020-12-01", "", "", "GBH", "Rape of a boy under 13 - SOA 2003")),
+        ValidationMessage(code = SENTENCE_HAS_MULTIPLE_TERMS, arguments = listOf("05/02/2021", "", "", "GBH", "Rape of a boy under 13 - SOA 2003")),
+        ValidationMessage(code = SEC_91_SENTENCE_TYPE_INCORRECT, arguments = listOf("01/12/2020", "", "", "GBH", "Rape of a boy under 13 - SOA 2003")),
+        ValidationMessage(code = SEC_91_SENTENCE_TYPE_INCORRECT, arguments = listOf("01/12/2020", "", "", "GBH", "Rape of a boy under 13 - SOA 2003")),
         ValidationMessage(code = REMAND_FROM_TO_DATES_REQUIRED),
         ValidationMessage(code = REMAND_FROM_TO_DATES_REQUIRED),
         ValidationMessage(code = ADJUSTMENT_FUTURE_DATED_ADA),
         ValidationMessage(code = ADJUSTMENT_FUTURE_DATED_RADA),
         ValidationMessage(code = ADJUSTMENT_FUTURE_DATED_UAL),
-        ValidationMessage(code = REMAND_OVERLAPS_WITH_REMAND, arguments = listOf("2000-03-28", "2000-04-28", "2000-04-01", "2000-04-02")),
+        ValidationMessage(code = REMAND_OVERLAPS_WITH_REMAND, arguments = listOf("28/03/2000", "28/04/2000", "01/04/2000", "02/04/2000")),
       ),
     )
   }
@@ -259,7 +259,7 @@ class ValidationIntTest(private val mockManageOffencesClient: MockManageOffences
 
   @Test
   fun `Run validation on no terms`() {
-    runValidationAndCheckMessages("NO_TERM", listOf(ValidationMessage(ValidationCode.SENTENCE_HAS_NO_IMPRISONMENT_TERM, arguments = listOf("2015-03-17", "", "", "GBH", "Grievous bodily harm"))))
+    runValidationAndCheckMessages("NO_TERM", listOf(ValidationMessage(ValidationCode.SENTENCE_HAS_NO_IMPRISONMENT_TERM, arguments = listOf("17/03/2015", "", "", "GBH", "Grievous bodily harm"))))
   }
 
   @Test

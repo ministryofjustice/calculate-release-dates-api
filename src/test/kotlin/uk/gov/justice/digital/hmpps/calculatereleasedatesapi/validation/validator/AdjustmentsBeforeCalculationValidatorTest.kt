@@ -104,7 +104,7 @@ class AdjustmentsBeforeCalculationValidatorTest {
       assertThat(result).containsExactly(
         ValidationMessage(
           ValidationCode.REMAND_OVERLAPS_WITH_REMAND,
-          listOf("2024-01-01", "2024-01-10", "2024-01-05", "2024-01-15"),
+          listOf("01/01/2024", "10/01/2024", "05/01/2024", "15/01/2024"),
         ),
       )
     }

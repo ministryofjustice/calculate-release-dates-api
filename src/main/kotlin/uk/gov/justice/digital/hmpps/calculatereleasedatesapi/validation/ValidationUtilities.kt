@@ -3,6 +3,8 @@ package uk.gov.justice.digital.hmpps.calculatereleasedatesapi.validation
 import org.springframework.stereotype.Service
 import org.threeten.extra.LocalDateRange
 import uk.gov.justice.digital.hmpps.calculatereleasedatesapi.model.external.SentenceAndOffence
+import java.time.LocalDate
+import java.time.format.DateTimeFormatter
 
 @Service
 class ValidationUtilities {
@@ -14,17 +16,23 @@ class ValidationUtilities {
   internal fun getCaseSeqAndLineSeq(sentencesAndOffence: SentenceAndOffence) = listOf(sentencesAndOffence.caseSequence.toString(), sentencesAndOffence.lineSequence.toString())
 
   fun buildOverlappingMessageArguments(range1: LocalDateRange, range2: LocalDateRange): List<String> = listOf(
-    range1.start.toString(),
-    range1.end.toString(),
-    range2.start.toString(),
-    range2.end.toString(),
+    formatDate(range1.start),
+    formatDate(range1.end),
+    formatDate(range2.start),
+    formatDate(range2.end),
   )
 
   internal fun getCourtCaseArguments(sentencesAndOffence: SentenceAndOffence) = listOf(
-    sentencesAndOffence.sentenceDate.toString(),
+    formatDate(sentencesAndOffence.sentenceDate),
     sentencesAndOffence.caseReference?.let { " $it" } ?: "",
     sentencesAndOffence.courtDescription?.let { " at $it" } ?: "",
     sentencesAndOffence.offence.offenceCode,
     sentencesAndOffence.offence.offenceDescription,
   )
+
+  private fun formatDate(date: LocalDate): String = date.format(DATE_FORMAT)
+
+  companion object {
+    private val DATE_FORMAT: DateTimeFormatter = DateTimeFormatter.ofPattern("dd/MM/yyyy")
+  }
 }
