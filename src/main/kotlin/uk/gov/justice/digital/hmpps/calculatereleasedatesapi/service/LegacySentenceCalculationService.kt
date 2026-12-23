@@ -117,13 +117,13 @@ class LegacySentenceCalculationService(
     if (existingCalculationRequest.prisonerId != legacySentenceCalculation.prisonerId) {
       // this will be from a booking move or prisoner merge that occurred before CRDS supported it
       logger.info("Moving existing calculation ${existingCalculationRequest.id()} from prisoner ${existingCalculationRequest.prisonerId} to prisoner ${legacySentenceCalculation.prisonerId}")
-      calculationRequestRepository.setPrisonerIdForCalculationRequest(
+      calculationRequestRepository.moveConfirmedCalculationRequestToPrisoner(
         calculationRequestId = existingCalculationRequest.id(),
         fromPrisoner = existingCalculationRequest.prisonerId,
         toPrisoner = legacySentenceCalculation.prisonerId,
         reason = PrisonerModifiedReason.MIGRATION,
       )
-      approvedDatesSubmissionRepository.setPrisonerIdForCalculationRequest(
+      approvedDatesSubmissionRepository.moveToPrisonerByCalculationRequestId(
         calculationRequestId = existingCalculationRequest.id(),
         fromPrisoner = existingCalculationRequest.prisonerId,
         toPrisoner = legacySentenceCalculation.prisonerId,
