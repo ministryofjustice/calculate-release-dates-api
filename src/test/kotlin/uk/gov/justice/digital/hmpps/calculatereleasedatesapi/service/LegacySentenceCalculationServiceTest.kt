@@ -160,8 +160,8 @@ class LegacySentenceCalculationServiceTest {
 
     verify(legacySentenceCalculationRepository).saveAndFlush(expectedMinimalEntity)
     verify(legacySentenceCalculationRepository).saveAndFlush(expectedFullyCompleteEntity)
-    verify(calculationRequestRepository, never()).setPrisonerIdForCalculationRequest(any(), any(), any(), any(), any())
-    verify(approvedDatesSubmissionRepository, never()).setPrisonerIdForCalculationRequest(any(), any(), any(), any(), any())
+    verify(calculationRequestRepository, never()).moveConfirmedCalculationRequestToPrisoner(any(), any(), any(), any(), any())
+    verify(approvedDatesSubmissionRepository, never()).moveToPrisonerByCalculationRequestId(any(), any(), any(), any(), any())
   }
 
   @Test
@@ -191,8 +191,8 @@ class LegacySentenceCalculationServiceTest {
     )
 
     verify(legacySentenceCalculationRepository).saveAndFlush(expectedFullyCompleteEntity)
-    verify(calculationRequestRepository).setPrisonerIdForCalculationRequest(eq(calculationRequestId), eq("Someone Else"), eq("AB1234C"), eq(PrisonerModifiedReason.MIGRATION), any())
-    verify(approvedDatesSubmissionRepository).setPrisonerIdForCalculationRequest(eq(calculationRequestId), eq("Someone Else"), eq("AB1234C"), eq(PrisonerModifiedReason.MIGRATION), any())
+    verify(calculationRequestRepository).moveConfirmedCalculationRequestToPrisoner(eq(calculationRequestId), eq("Someone Else"), eq("AB1234C"), eq(PrisonerModifiedReason.MIGRATION), any())
+    verify(approvedDatesSubmissionRepository).moveToPrisonerByCalculationRequestId(eq(calculationRequestId), eq("Someone Else"), eq("AB1234C"), eq(PrisonerModifiedReason.MIGRATION), any())
   }
 
   @Test

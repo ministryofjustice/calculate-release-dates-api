@@ -64,11 +64,11 @@ class PrisonerMergeAndBookingMoveIntTest(private val mockPrisonService: MockPris
     val sentences = jsonTransformation.getAllSentenceAndOffencesJson("1")
     val movements = jsonTransformation.getAllExternalMovementsJson()
 
-    listOf(PRISONER_ONE_OLD_BOOKING_ID, PRISONER_TWO_OLD_BOOKING_ID, BOOKING_ID_TO_MOVE).onEach {
+    listOf(PRISONER_ONE_OLD_BOOKING_ID, PRISONER_TWO_OLD_BOOKING_ID, BOOKING_ID_TO_MOVE).forEach {
       prisonApi.stubGetSentencesAndOffences(it, sentences[DEFAULT]!!)
       mockPrisonService.stubPostOffenderDates(it)
     }
-    listOf(PRISONER_ONE_ID, PRISONER_TWO_ID).onEach {
+    listOf(PRISONER_ONE_ID, PRISONER_TWO_ID).forEach {
       adjustmentsApi.stubGetAdjustments(it, "[]")
       prisonApi.stubExternalMovements(it, movements[DEFAULT]!!)
     }
@@ -339,8 +339,8 @@ class PrisonerMergeAndBookingMoveIntTest(private val mockPrisonService: MockPris
   }
 
   companion object {
-    const val PRISONER_ONE_ID = "pris01"
-    const val PRISONER_TWO_ID = "default"
+    private const val PRISONER_ONE_ID = "pris01"
+    private const val PRISONER_TWO_ID = "default"
 
     private const val PRISONER_ONE_OLD_BOOKING_ID = 1L
     private const val BOOKING_ID_TO_MOVE = 2L

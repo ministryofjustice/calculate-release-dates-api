@@ -13,9 +13,10 @@ import uk.gov.justice.digital.hmpps.calculatereleasedatesapi.entity.LegacySenten
 import uk.gov.justice.digital.hmpps.calculatereleasedatesapi.enumerations.CalculationStatus
 import uk.gov.justice.digital.hmpps.calculatereleasedatesapi.enumerations.ReleaseDateType
 import uk.gov.justice.digital.hmpps.calculatereleasedatesapi.integration.IntegrationTestBase
+import uk.gov.justice.digital.hmpps.calculatereleasedatesapi.integration.wiremock.AdjustmentsApiExtension.Companion.adjustmentsApi
 import uk.gov.justice.digital.hmpps.calculatereleasedatesapi.integration.wiremock.MockPrisonService
+import uk.gov.justice.digital.hmpps.calculatereleasedatesapi.integration.wiremock.PrisonApiExtension.Companion.DEFAULT
 import uk.gov.justice.digital.hmpps.calculatereleasedatesapi.integration.wiremock.PrisonApiExtension.Companion.prisonApi
-import uk.gov.justice.digital.hmpps.calculatereleasedatesapi.model.CalculationSource
 import uk.gov.justice.digital.hmpps.calculatereleasedatesapi.model.DetailedCalculationResults
 import uk.gov.justice.digital.hmpps.calculatereleasedatesapi.model.LatestCalculation
 import uk.gov.justice.digital.hmpps.calculatereleasedatesapi.model.ManuallyEnteredDate
@@ -26,7 +27,6 @@ import uk.gov.justice.digital.hmpps.calculatereleasedatesapi.model.SubmittedDate
 import uk.gov.justice.digital.hmpps.calculatereleasedatesapi.model.external.PrisonerDetails
 import uk.gov.justice.digital.hmpps.calculatereleasedatesapi.model.migration.LegacySentenceCalculationDto
 import uk.gov.justice.digital.hmpps.calculatereleasedatesapi.model.migration.LegacySentenceCalculationMigrationRequest
-import uk.gov.justice.digital.hmpps.calculatereleasedatesapi.model.migration.LegacySentenceCalculationMigrationResponse
 import uk.gov.justice.digital.hmpps.calculatereleasedatesapi.model.migration.LegacySentenceCalculationToCrdsMappingResult
 import uk.gov.justice.digital.hmpps.calculatereleasedatesapi.repository.ApprovedDatesSubmissionRepository
 import uk.gov.justice.digital.hmpps.calculatereleasedatesapi.repository.CalculationOutcomeRepository
@@ -53,34 +53,46 @@ class LegacySentenceCalculationMigrationIntTest(private val mockPrisonService: M
 
   @BeforeEach
   fun setUp() {
-    mockPrisonService.stubPostOffenderDates(PRISONER_ID.hashCode().toLong())
     mockPrisonService.withNomisCalculationReasons(
       listOf(NomisCalculationReason("NEW", "New Sentence")),
     )
+    val sentences = jsonTransformation.getAllSentenceAndOffencesJson("1")
+    val movements = jsonTransformation.getAllExternalMovementsJson()
+
+    listOf(PRISONER_ONE_OLD_BOOKING_ID, PRISONER_TWO_OLD_BOOKING_ID, BOOKING_ID_TO_MOVE).forEach {
+      prisonApi.stubGetSentencesAndOffences(it, sentences[DEFAULT]!!)
+      mockPrisonService.stubPostOffenderDates(it)
+    }
+    listOf(PRISONER_ONE_ID, PRISONER_TWO_ID).forEach {
+      adjustmentsApi.stubGetAdjustments(it, "[]")
+      prisonApi.stubExternalMovements(it, movements[DEFAULT]!!)
+    }
+    mockPrisonService.stubPrisoner(PrisonerDetails(bookingId = PRISONER_ONE_OLD_BOOKING_ID, offenderNo = PRISONER_ONE_ID, dateOfBirth = LocalDate.of(2000, 1, 1)))
+    mockPrisonService.stubPrisoner(PrisonerDetails(bookingId = PRISONER_TWO_OLD_BOOKING_ID, offenderNo = PRISONER_TWO_ID, dateOfBirth = LocalDate.of(2000, 1, 1)))
   }
 
   @Test
   fun `Can migrate legacy calculations for a prisoner with some matching CRDS calcs and some not but CRDS is the latest`() {
-    val prelim = createPreliminaryCalculation(PRISONER_ID)
+    val prelim = createPreliminaryCalculation(PRISONER_ONE_ID)
     val confirmed = createConfirmCalculationForPrisoner(prelim.calculationRequestId)
 
-    val aNomisCalc = aMinimalLegacySentenceCalculationDto().copy(prisonerId = PRISONER_ID, calculationDate = LocalDateTime.of(2020, 1, 1, 10, 45))
-    val aCrdsCalc = aFullyCompletedLegacySentenceCalculationDto().copy(prisonerId = PRISONER_ID, commentText = "CRDS: ${confirmed.calculationReference}", calculationDate = LocalDateTime.of(2020, 1, 2, 15, 30))
+    val aNomisCalc = aMinimalLegacySentenceCalculationDto().copy(prisonerId = PRISONER_ONE_ID, calculationDate = LocalDateTime.of(2020, 1, 1, 10, 45))
+    val aCrdsCalc = aFullyCompletedLegacySentenceCalculationDto().copy(prisonerId = PRISONER_ONE_ID, commentText = "CRDS: ${confirmed.calculationReference}", calculationDate = LocalDateTime.of(2020, 1, 2, 15, 30))
     val request = LegacySentenceCalculationMigrationRequest(listOf(aNomisCalc, aCrdsCalc))
 
-    val response = migrateAPrisoner(request, PRISONER_ID)
+    val response = migrateAPrisoner(request, PRISONER_ONE_ID)
 
     assertThat(response.mappingResults).containsExactlyInAnyOrder(
       LegacySentenceCalculationToCrdsMappingResult(aNomisCalc.nomisCalculationId, null),
       LegacySentenceCalculationToCrdsMappingResult(aCrdsCalc.nomisCalculationId, confirmed.calculationRequestId),
     )
 
-    val legacySentenceCalculationsFromDb = legacySentenceCalculationRepository.getByPrisonerId(PRISONER_ID)
+    val legacySentenceCalculationsFromDb = legacySentenceCalculationRepository.getByPrisonerId(PRISONER_ONE_ID)
     assertThat(legacySentenceCalculationsFromDb).hasSize(2)
     assertThat(legacySentenceCalculationsFromDb.find { it.nomisCalculationId == aNomisCalc.nomisCalculationId }).isNotNull
     assertThat(legacySentenceCalculationsFromDb.find { it.nomisCalculationId == aCrdsCalc.nomisCalculationId }).isNotNull
 
-    val legacySentenceCalculationFromReconciliationEndpoint = getAllByPrisonerId(PRISONER_ID)
+    val legacySentenceCalculationFromReconciliationEndpoint = getAllByPrisonerId(PRISONER_ONE_ID)
     assertThat(legacySentenceCalculationFromReconciliationEndpoint).hasSize(2)
     assertThat(legacySentenceCalculationFromReconciliationEndpoint.find { it.nomisCalculationId == aNomisCalc.nomisCalculationId }).isNotNull
     assertThat(legacySentenceCalculationFromReconciliationEndpoint.find { it.nomisCalculationId == aCrdsCalc.nomisCalculationId }).isNotNull
@@ -88,14 +100,14 @@ class LegacySentenceCalculationMigrationIntTest(private val mockPrisonService: M
 
   @Test
   fun `Can migrate legacy calculations for a prisoner with some matching CRDS calcs and some not but NOMIS is the latest so a calculation request is created`() {
-    val prelim = createPreliminaryCalculation(PRISONER_ID)
+    val prelim = createPreliminaryCalculation(PRISONER_ONE_ID)
     val confirmed = createConfirmCalculationForPrisoner(prelim.calculationRequestId)
 
-    val bookingId = PRISONER_ID.hashCode().toLong()
+    val bookingId = PRISONER_ONE_ID.hashCode().toLong()
 
     val aNomisCalc = aFullyCompletedLegacySentenceCalculationDto().copy(
       nomisCalculationId = 745,
-      prisonerId = PRISONER_ID,
+      prisonerId = PRISONER_ONE_ID,
       bookingId = bookingId,
       commentText = "Not CRDS.",
       calculationDate = LocalDateTime.of(2020, 1, 3, 10, 45),
@@ -103,21 +115,21 @@ class LegacySentenceCalculationMigrationIntTest(private val mockPrisonService: M
     )
     val aCrdsCalc = aFullyCompletedLegacySentenceCalculationDto().copy(
       nomisCalculationId = 845,
-      prisonerId = PRISONER_ID,
+      prisonerId = PRISONER_ONE_ID,
       bookingId = bookingId,
       commentText = "CRDS: ${confirmed.calculationReference}",
       calculationDate = LocalDateTime.of(2020, 1, 2, 15, 30),
     )
     val request = LegacySentenceCalculationMigrationRequest(listOf(aNomisCalc, aCrdsCalc))
 
-    val response = migrateAPrisoner(request, PRISONER_ID)
+    val response = migrateAPrisoner(request, PRISONER_ONE_ID)
 
     val nomisCalcMappingResult = response.mappingResults.find { it.nomisCalculationId == aNomisCalc.nomisCalculationId }
     assertThat(nomisCalcMappingResult!!.crdsCalculationId).isNotNull
     assertThat(response.mappingResults.find { it.nomisCalculationId == aCrdsCalc.nomisCalculationId }).isEqualTo(LegacySentenceCalculationToCrdsMappingResult(aCrdsCalc.nomisCalculationId, confirmed.calculationRequestId))
 
-    mockPrisonService.stubPrisoner(PrisonerDetails(bookingId = bookingId, offenderNo = CHANGED_PRISONER_ID, dateOfBirth = LocalDate.of(2000, 1, 1)))
-    prisonApi.stubGetSentencesAndOffences(bookingId, jsonTransformation.getAllSentenceAndOffencesJson("1")[PRISONER_ID]!!)
+    mockPrisonService.stubPrisoner(PrisonerDetails(bookingId = bookingId, offenderNo = PRISONER_TWO_ID, dateOfBirth = LocalDate.of(2000, 1, 1)))
+    prisonApi.stubGetSentencesAndOffences(bookingId, jsonTransformation.getAllSentenceAndOffencesJson("1")[PRISONER_ONE_ID]!!)
     stubKeyDates(aCrdsCalc)
 
     val detailedReleaseDatesResponse = webTestClient.get()
@@ -133,7 +145,7 @@ class LegacySentenceCalculationMigrationIntTest(private val mockPrisonService: M
     assertThat(detailedReleaseDatesResponse.dates).isNotEmpty
 
     val latestCalculation = webTestClient.get()
-      .uri("/calculation/${PRISONER_ID}/latest")
+      .uri("/calculation/${PRISONER_ONE_ID}/latest")
       .accept(APPLICATION_JSON)
       .headers(setAuthorisation(roles = listOf("ROLE_RELEASE_DATES_CALCULATOR")))
       .exchange()
@@ -143,7 +155,7 @@ class LegacySentenceCalculationMigrationIntTest(private val mockPrisonService: M
       .returnResult().responseBody!!
     assertThat(latestCalculation.dates).isNotNull
 
-    val overview = getPrisonerOverview(PRISONER_ID)
+    val overview = getPrisonerOverview(PRISONER_ONE_ID)
     assertThat(overview.latestCalculation?.dates).isNotEmpty
 
     val newCalculationRequest = calculationRequestRepository.findById(nomisCalcMappingResult.crdsCalculationId!!).get()
@@ -163,22 +175,20 @@ class LegacySentenceCalculationMigrationIntTest(private val mockPrisonService: M
 
   @Test
   fun `Creating a CRDS calc with no dates add None as a date type`() {
-    val bookingId = PRISONER_ID.hashCode().toLong()
-
     val aNomisCalc = aMinimalLegacySentenceCalculationDto().copy(
-      prisonerId = PRISONER_ID,
-      bookingId = bookingId,
+      prisonerId = PRISONER_ONE_ID,
+      bookingId = PRISONER_ONE_OLD_BOOKING_ID,
       calculationDate = LocalDateTime.of(2020, 1, 3, 10, 45),
     )
     val request = LegacySentenceCalculationMigrationRequest(listOf(aNomisCalc))
 
-    val response = migrateAPrisoner(request, PRISONER_ID)
+    val response = migrateAPrisoner(request, PRISONER_ONE_ID)
 
     val nomisCalcMappingResult = response.mappingResults.find { it.nomisCalculationId == aNomisCalc.nomisCalculationId }
     assertThat(nomisCalcMappingResult!!.crdsCalculationId).isNotNull
 
-    mockPrisonService.stubPrisoner(PrisonerDetails(bookingId = bookingId, offenderNo = CHANGED_PRISONER_ID, dateOfBirth = LocalDate.of(2000, 1, 1)))
-    prisonApi.stubGetSentencesAndOffences(bookingId, jsonTransformation.getAllSentenceAndOffencesJson("1")[PRISONER_ID]!!)
+    mockPrisonService.stubPrisoner(PrisonerDetails(bookingId = PRISONER_ONE_OLD_BOOKING_ID, offenderNo = PRISONER_TWO_ID, dateOfBirth = LocalDate.of(2000, 1, 1)))
+    prisonApi.stubGetSentencesAndOffences(PRISONER_ONE_OLD_BOOKING_ID, jsonTransformation.getAllSentenceAndOffencesJson("1")[PRISONER_ONE_ID]!!)
     stubKeyDates(aNomisCalc)
 
     webTestClient.get()
@@ -195,27 +205,25 @@ class LegacySentenceCalculationMigrationIntTest(private val mockPrisonService: M
 
   @Test
   fun `Creating a CRDS calc with a matching NOMIS reason with no equivalent to CRDS should use Other with the NOMIS description`() {
-    val bookingId = PRISONER_ID.hashCode().toLong()
-
     val aNomisCalc = aMinimalLegacySentenceCalculationDto().copy(
-      prisonerId = PRISONER_ID,
-      bookingId = bookingId,
+      prisonerId = PRISONER_ONE_ID,
+      bookingId = PRISONER_ONE_OLD_BOOKING_ID,
       calculationDate = LocalDateTime.of(2020, 1, 3, 10, 45),
       sedCalculatedDate = LocalDate.of(2019, 6, 10),
       calculationReasonCode = "PTD",
     )
     val request = LegacySentenceCalculationMigrationRequest(listOf(aNomisCalc))
 
-    val response = migrateAPrisoner(request, PRISONER_ID)
+    val response = migrateAPrisoner(request, PRISONER_ONE_ID)
 
     val nomisCalcMappingResult = response.mappingResults.find { it.nomisCalculationId == aNomisCalc.nomisCalculationId }
     assertThat(nomisCalcMappingResult!!.crdsCalculationId).isNotNull
 
-    mockPrisonService.stubPrisoner(PrisonerDetails(bookingId = bookingId, offenderNo = CHANGED_PRISONER_ID, dateOfBirth = LocalDate.of(2000, 1, 1)))
-    prisonApi.stubGetSentencesAndOffences(bookingId, jsonTransformation.getAllSentenceAndOffencesJson("1")[PRISONER_ID]!!)
+    mockPrisonService.stubPrisoner(PrisonerDetails(bookingId = PRISONER_ONE_OLD_BOOKING_ID, offenderNo = PRISONER_TWO_ID, dateOfBirth = LocalDate.of(2000, 1, 1)))
+    prisonApi.stubGetSentencesAndOffences(PRISONER_ONE_OLD_BOOKING_ID, jsonTransformation.getAllSentenceAndOffencesJson("1")[PRISONER_ONE_ID]!!)
     stubKeyDates(aNomisCalc)
 
-    val overview = getPrisonerOverview(PRISONER_ID)
+    val overview = getPrisonerOverview(PRISONER_ONE_ID)
     assertThat(overview.latestCalculation?.dates).isNotEmpty
 
     val calculationRequest = calculationRequestRepository.findById(nomisCalcMappingResult.crdsCalculationId!!).get()
@@ -225,27 +233,25 @@ class LegacySentenceCalculationMigrationIntTest(private val mockPrisonService: M
 
   @Test
   fun `Creating a CRDS calc with no matching NOMIS reason should be allowed and map to OTHER with the code used as the description, this is probably bad data`() {
-    val bookingId = PRISONER_ID.hashCode().toLong()
-
     val aNomisCalc = aMinimalLegacySentenceCalculationDto().copy(
-      prisonerId = PRISONER_ID,
-      bookingId = bookingId,
+      prisonerId = PRISONER_ONE_ID,
+      bookingId = PRISONER_ONE_OLD_BOOKING_ID,
       calculationDate = LocalDateTime.of(2020, 1, 3, 10, 45),
       sedCalculatedDate = LocalDate.of(2019, 6, 10),
       calculationReasonCode = "blurg",
     )
     val request = LegacySentenceCalculationMigrationRequest(listOf(aNomisCalc))
 
-    val response = migrateAPrisoner(request, PRISONER_ID)
+    val response = migrateAPrisoner(request, PRISONER_ONE_ID)
 
     val nomisCalcMappingResult = response.mappingResults.find { it.nomisCalculationId == aNomisCalc.nomisCalculationId }
     assertThat(nomisCalcMappingResult!!.crdsCalculationId).isNotNull
 
-    mockPrisonService.stubPrisoner(PrisonerDetails(bookingId = bookingId, offenderNo = CHANGED_PRISONER_ID, dateOfBirth = LocalDate.of(2000, 1, 1)))
-    prisonApi.stubGetSentencesAndOffences(bookingId, jsonTransformation.getAllSentenceAndOffencesJson("1")[PRISONER_ID]!!)
+    mockPrisonService.stubPrisoner(PrisonerDetails(bookingId = PRISONER_ONE_OLD_BOOKING_ID, offenderNo = PRISONER_TWO_ID, dateOfBirth = LocalDate.of(2000, 1, 1)))
+    prisonApi.stubGetSentencesAndOffences(PRISONER_ONE_OLD_BOOKING_ID, jsonTransformation.getAllSentenceAndOffencesJson("1")[PRISONER_ONE_ID]!!)
     stubKeyDates(aNomisCalc)
 
-    val overview = getPrisonerOverview(PRISONER_ID)
+    val overview = getPrisonerOverview(PRISONER_ONE_ID)
     assertThat(overview.latestCalculation?.dates).isNotEmpty
 
     val calculationRequest = calculationRequestRepository.findById(nomisCalcMappingResult.crdsCalculationId!!).get()
@@ -255,38 +261,38 @@ class LegacySentenceCalculationMigrationIntTest(private val mockPrisonService: M
 
   @Test
   fun `Can remigrate legacy calculations for a prisoner which should remove any existing ones`() {
-    val prelim = createPreliminaryCalculation(PRISONER_ID)
+    val prelim = createPreliminaryCalculation(PRISONER_ONE_ID)
     val confirmed = createConfirmCalculationForPrisoner(prelim.calculationRequestId)
 
-    val aNomisCalc = aMinimalLegacySentenceCalculationDto().copy(prisonerId = PRISONER_ID, calculationDate = LocalDateTime.of(2020, 1, 1, 10, 45))
-    val aCrdsCalc = aFullyCompletedLegacySentenceCalculationDto().copy(prisonerId = PRISONER_ID, commentText = "CRDS: ${confirmed.calculationReference}", calculationDate = LocalDateTime.of(2020, 1, 2, 15, 30))
+    val aNomisCalc = aMinimalLegacySentenceCalculationDto().copy(prisonerId = PRISONER_ONE_ID, calculationDate = LocalDateTime.of(2020, 1, 1, 10, 45))
+    val aCrdsCalc = aFullyCompletedLegacySentenceCalculationDto().copy(prisonerId = PRISONER_ONE_ID, commentText = "CRDS: ${confirmed.calculationReference}", calculationDate = LocalDateTime.of(2020, 1, 2, 15, 30))
 
     val firstRequest = LegacySentenceCalculationMigrationRequest(listOf(aNomisCalc, aCrdsCalc))
 
-    val firstResponse = migrateAPrisoner(firstRequest, PRISONER_ID)
+    val firstResponse = migrateAPrisoner(firstRequest, PRISONER_ONE_ID)
 
     assertThat(firstResponse.mappingResults).containsExactlyInAnyOrder(
       LegacySentenceCalculationToCrdsMappingResult(aNomisCalc.nomisCalculationId, null),
       LegacySentenceCalculationToCrdsMappingResult(aCrdsCalc.nomisCalculationId, confirmed.calculationRequestId),
     )
 
-    val firstPassLegacySentenceCalculation = legacySentenceCalculationRepository.getByPrisonerId(PRISONER_ID)
+    val firstPassLegacySentenceCalculation = legacySentenceCalculationRepository.getByPrisonerId(PRISONER_ONE_ID)
     assertThat(firstPassLegacySentenceCalculation).hasSize(2)
     assertThat(firstPassLegacySentenceCalculation.find { it.nomisCalculationId == aNomisCalc.nomisCalculationId }).isNotNull
     assertThat(firstPassLegacySentenceCalculation.find { it.nomisCalculationId == aCrdsCalc.nomisCalculationId }).isNotNull
 
-    val aChangedNomisCalc = aNomisCalc.copy(nomisCalculationId = 98, prisonerId = PRISONER_ID)
-    val aChangedCrdsCalc = aCrdsCalc.copy(nomisCalculationId = 99, prisonerId = PRISONER_ID, commentText = "CRDS: ${confirmed.calculationReference}")
+    val aChangedNomisCalc = aNomisCalc.copy(nomisCalculationId = 98, prisonerId = PRISONER_ONE_ID)
+    val aChangedCrdsCalc = aCrdsCalc.copy(nomisCalculationId = 99, prisonerId = PRISONER_ONE_ID, commentText = "CRDS: ${confirmed.calculationReference}")
     val request = LegacySentenceCalculationMigrationRequest(listOf(aChangedNomisCalc, aChangedCrdsCalc))
 
-    val secondResponse = migrateAPrisoner(request, PRISONER_ID)
+    val secondResponse = migrateAPrisoner(request, PRISONER_ONE_ID)
 
     assertThat(secondResponse.mappingResults).containsExactlyInAnyOrder(
       LegacySentenceCalculationToCrdsMappingResult(aChangedNomisCalc.nomisCalculationId, null),
       LegacySentenceCalculationToCrdsMappingResult(aChangedCrdsCalc.nomisCalculationId, confirmed.calculationRequestId),
     )
 
-    val secondPassLegacySentenceCalculation = legacySentenceCalculationRepository.getByPrisonerId(PRISONER_ID)
+    val secondPassLegacySentenceCalculation = legacySentenceCalculationRepository.getByPrisonerId(PRISONER_ONE_ID)
     assertThat(secondPassLegacySentenceCalculation).hasSize(2)
 
     // the original items should've been deleted and new ones retained
@@ -297,60 +303,146 @@ class LegacySentenceCalculationMigrationIntTest(private val mockPrisonService: M
   }
 
   @Test
-  fun `Migrating a sentence calc that has a different prisoner and booking will move the calculation request and booking id`() {
-    val expectedNewBookingId = CHANGED_PRISONER_ID.hashCode().toLong()
+  fun `Migration should correct the prisoner when there was a booking move before CRDS supported it and we migrate the moved from prisoner first temporarily creating an orphaned calc`() {
+    // create a calc on old booking id for prisoner one
+    val prelimPrisonerOneOldBookingId = createPreliminaryCalculation(PRISONER_ONE_ID)
+    val confirmedPrisonerOneOldBookingId = createConfirmCalculationForPrisoner(prelimPrisonerOneOldBookingId.calculationRequestId)
 
-    val prelim = createPreliminaryCalculation(PRISONER_ID)
-    val confirmed = createConfirmCalculationForPrisoner(prelim.calculationRequestId, listOf(ManuallyEnteredDate(ReleaseDateType.ROTL, SubmittedDate(21, 6, 2027))))
+    // create a calc on old booking id for prisoner two
+    val prelimPrisonerTwoOldBookingId = createPreliminaryCalculation(PRISONER_TWO_ID)
+    val confirmedPrisonerTwoOldBookingId = createConfirmCalculationForPrisoner(prelimPrisonerTwoOldBookingId.calculationRequestId)
 
-    val aCrdsCalc = aFullyCompletedLegacySentenceCalculationDto().copy(prisonerId = CHANGED_PRISONER_ID, bookingId = expectedNewBookingId, commentText = "CRDS: ${confirmed.calculationReference}")
-    val request = LegacySentenceCalculationMigrationRequest(listOf(aCrdsCalc))
+    // now change prisoner 1 to a new booking id and calculate again
+    mockPrisonService.stubPrisoner(PrisonerDetails(bookingId = BOOKING_ID_TO_MOVE, offenderNo = PRISONER_ONE_ID, dateOfBirth = LocalDate.of(2000, 1, 1)))
 
-    val response = migrateAPrisoner(request, CHANGED_PRISONER_ID)
+    val prelimPrisonerOneNewBookingId = createPreliminaryCalculation(PRISONER_ONE_ID)
+    val confirmedPrisonerOneNewBookingId = createConfirmCalculationForPrisoner(prelimPrisonerOneNewBookingId.calculationRequestId, listOf(ManuallyEnteredDate(ReleaseDateType.ROTL, SubmittedDate(21, 6, 1998))))
 
-    assertThat(response).isEqualTo(
-      LegacySentenceCalculationMigrationResponse(
+    // the booking is moving from prisoner 1 to prisoner 2 so migrate prisoner 1 first with the moved booking missing,
+    // this simulates the worst case scenario where the moved calculation requests will be temporarily marked as orphaned
+    val prisoner1MigrationResponse = migrateAPrisoner(
+      LegacySentenceCalculationMigrationRequest(
         listOf(
-          LegacySentenceCalculationToCrdsMappingResult(aCrdsCalc.nomisCalculationId, confirmed.calculationRequestId),
+          aMinimalLegacySentenceCalculationDto().copy(nomisCalculationId = 198, prisonerId = PRISONER_ONE_ID, bookingId = PRISONER_ONE_OLD_BOOKING_ID, commentText = "CRDS calc: ${confirmedPrisonerOneOldBookingId.calculationReference}", calculationDate = LocalDateTime.now().minusDays(3)),
         ),
       ),
+      PRISONER_ONE_ID,
+    )
+    assertThat(prisoner1MigrationResponse.mappingResults).containsExactlyInAnyOrder(
+      LegacySentenceCalculationToCrdsMappingResult(198, confirmedPrisonerOneOldBookingId.calculationRequestId),
+    )
+    val confirmedPrisonerOneOldBookingIdCalculationRequestPostPrisoner1Migration = calculationRequestRepository.findById(confirmedPrisonerOneOldBookingId.calculationRequestId).get()
+    assertThat(confirmedPrisonerOneOldBookingIdCalculationRequestPostPrisoner1Migration.prisonerId).isEqualTo(PRISONER_ONE_ID)
+    assertThat(confirmedPrisonerOneOldBookingIdCalculationRequestPostPrisoner1Migration.calculationStatus).isEqualTo(CalculationStatus.CONFIRMED.name)
+
+    val confirmedPrisonerOneNewBookingIdCalculationRequestPostPrisoner1Migration = calculationRequestRepository.findById(confirmedPrisonerOneNewBookingId.calculationRequestId).get()
+    assertThat(confirmedPrisonerOneNewBookingIdCalculationRequestPostPrisoner1Migration.prisonerId).isEqualTo(PRISONER_ONE_ID)
+    assertThat(confirmedPrisonerOneNewBookingIdCalculationRequestPostPrisoner1Migration.calculationStatus).isEqualTo(CalculationStatus.ORPHANED.name) // temporary state ensuring test simulates the issue
+
+    val prisoner2MigrationResponse = migrateAPrisoner(
+      LegacySentenceCalculationMigrationRequest(
+        listOf(
+          aMinimalLegacySentenceCalculationDto().copy(nomisCalculationId = 201, prisonerId = PRISONER_TWO_ID, bookingId = PRISONER_TWO_OLD_BOOKING_ID, commentText = "CRDS calc: ${confirmedPrisonerTwoOldBookingId.calculationReference}"),
+          aMinimalLegacySentenceCalculationDto().copy(nomisCalculationId = 200, prisonerId = PRISONER_TWO_ID, bookingId = BOOKING_ID_TO_MOVE, commentText = "CRDS calc: ${confirmedPrisonerOneNewBookingId.calculationReference}", calculationDate = LocalDateTime.now()),
+        ),
+      ),
+      PRISONER_TWO_ID,
+    )
+    assertThat(prisoner2MigrationResponse.mappingResults).containsExactlyInAnyOrder(
+      LegacySentenceCalculationToCrdsMappingResult(201, confirmedPrisonerTwoOldBookingId.calculationRequestId),
+      LegacySentenceCalculationToCrdsMappingResult(200, confirmedPrisonerOneNewBookingId.calculationRequestId),
     )
 
-    val legacySentenceCalculation = legacySentenceCalculationRepository.getByPrisonerId(CHANGED_PRISONER_ID)
-    assertThat(legacySentenceCalculation).hasSize(1)
-    val persistedLegacySentenceCalc = legacySentenceCalculation.first()
-    assertThat(persistedLegacySentenceCalc).isNotNull
-    assertThat(persistedLegacySentenceCalc.calculationRequestId).isEqualTo(confirmed.calculationRequestId)
-    assertThat(persistedLegacySentenceCalc.prisonerId).isEqualTo(CHANGED_PRISONER_ID)
-    assertThat(persistedLegacySentenceCalc.bookingId).isEqualTo(expectedNewBookingId)
+    val confirmedPrisonerTwoOldBookingIdPostPrisoner2Migration = calculationRequestRepository.findById(confirmedPrisonerTwoOldBookingId.calculationRequestId).get()
+    assertThat(confirmedPrisonerTwoOldBookingIdPostPrisoner2Migration.prisonerId).isEqualTo(PRISONER_TWO_ID)
+    assertThat(confirmedPrisonerTwoOldBookingIdPostPrisoner2Migration.calculationStatus).isEqualTo(CalculationStatus.CONFIRMED.name)
 
-    mockPrisonService.stubPrisoner(PrisonerDetails(bookingId = expectedNewBookingId, offenderNo = CHANGED_PRISONER_ID, dateOfBirth = LocalDate.of(2000, 1, 1)))
-    prisonApi.stubGetSentencesAndOffences(expectedNewBookingId, jsonTransformation.getAllSentenceAndOffencesJson("1")[PRISONER_ID]!!)
-    stubKeyDates(aCrdsCalc)
-    val latestCalc = getPrisonerOverview(CHANGED_PRISONER_ID)
-    assertThat(latestCalc.latestCalculation?.source).describedAs("Mapped as CRDS if prisoner and booking moved correctly").isEqualTo(CalculationSource.CRDS)
-    assertThat(latestCalc.latestCalculation?.calculationRequestId).isEqualTo(confirmed.calculationRequestId)
+    val confirmedPrisonerOneNewBookingIdPostPrisoner2Migration = calculationRequestRepository.findById(confirmedPrisonerOneNewBookingId.calculationRequestId).get()
+    assertThat(confirmedPrisonerOneNewBookingIdPostPrisoner2Migration.prisonerId).isEqualTo(PRISONER_TWO_ID)
+    assertThat(confirmedPrisonerOneNewBookingIdPostPrisoner2Migration.calculationStatus).isEqualTo(CalculationStatus.CONFIRMED.name)
+  }
 
-    val persistedCalculationRequest = calculationRequestRepository.findById(confirmed.calculationRequestId).get()
-    assertThat(persistedCalculationRequest.prisonerId).isEqualTo(CHANGED_PRISONER_ID)
-    val persistedApprovedDates = approvedDatesSubmissionRepository.findByCalculationRequestId(confirmed.calculationRequestId)
-    assertThat(persistedApprovedDates?.prisonerId).isEqualTo(CHANGED_PRISONER_ID)
+  @Test
+  fun `Migration should correct the prisoner when there was a booking move before CRDS supported it and we migrate the target from prisoner first`() {
+    // create a calc on old booking id for prisoner one
+    val prelimPrisonerOneOldBookingId = createPreliminaryCalculation(PRISONER_ONE_ID)
+    val confirmedPrisonerOneOldBookingId = createConfirmCalculationForPrisoner(prelimPrisonerOneOldBookingId.calculationRequestId)
+
+    // create a calc on old booking id for prisoner two
+    val prelimPrisonerTwoOldBookingId = createPreliminaryCalculation(PRISONER_TWO_ID)
+    val confirmedPrisonerTwoOldBookingId = createConfirmCalculationForPrisoner(prelimPrisonerTwoOldBookingId.calculationRequestId)
+
+    // now change prisoner 1 to a new booking id and calculate again
+    mockPrisonService.stubPrisoner(PrisonerDetails(bookingId = BOOKING_ID_TO_MOVE, offenderNo = PRISONER_ONE_ID, dateOfBirth = LocalDate.of(2000, 1, 1)))
+
+    val prelimPrisonerOneNewBookingId = createPreliminaryCalculation(PRISONER_ONE_ID)
+    val confirmedPrisonerOneNewBookingId = createConfirmCalculationForPrisoner(prelimPrisonerOneNewBookingId.calculationRequestId, listOf(ManuallyEnteredDate(ReleaseDateType.ROTL, SubmittedDate(21, 6, 1998))))
+
+    // the booking is moving from prisoner 1 to prisoner 2 and we migrate prisoner 2 first meaning there should never be an orphaned calc
+    val prisoner2MigrationResponse = migrateAPrisoner(
+      LegacySentenceCalculationMigrationRequest(
+        listOf(
+          aMinimalLegacySentenceCalculationDto().copy(nomisCalculationId = 201, prisonerId = PRISONER_TWO_ID, bookingId = PRISONER_TWO_OLD_BOOKING_ID, commentText = "CRDS calc: ${confirmedPrisonerTwoOldBookingId.calculationReference}"),
+          aMinimalLegacySentenceCalculationDto().copy(
+            nomisCalculationId = 200,
+            prisonerId = PRISONER_TWO_ID,
+            bookingId = BOOKING_ID_TO_MOVE,
+            commentText = "CRDS calc: ${confirmedPrisonerOneNewBookingId.calculationReference}",
+            calculationDate = LocalDateTime.now(),
+          ),
+        ),
+      ),
+      PRISONER_TWO_ID,
+    )
+    assertThat(prisoner2MigrationResponse.mappingResults).containsExactlyInAnyOrder(
+      LegacySentenceCalculationToCrdsMappingResult(201, confirmedPrisonerTwoOldBookingId.calculationRequestId),
+      LegacySentenceCalculationToCrdsMappingResult(200, confirmedPrisonerOneNewBookingId.calculationRequestId),
+    )
+
+    val confirmedPrisonerTwoOldBookingIdPostPrisoner2Migration = calculationRequestRepository.findById(confirmedPrisonerTwoOldBookingId.calculationRequestId).get()
+    assertThat(confirmedPrisonerTwoOldBookingIdPostPrisoner2Migration.prisonerId).isEqualTo(PRISONER_TWO_ID)
+    assertThat(confirmedPrisonerTwoOldBookingIdPostPrisoner2Migration.calculationStatus).isEqualTo(CalculationStatus.CONFIRMED.name)
+
+    val confirmedPrisonerOneNewBookingIdPostPrisoner2Migration = calculationRequestRepository.findById(confirmedPrisonerOneNewBookingId.calculationRequestId).get()
+    assertThat(confirmedPrisonerOneNewBookingIdPostPrisoner2Migration.prisonerId).isEqualTo(PRISONER_TWO_ID)
+    assertThat(confirmedPrisonerOneNewBookingIdPostPrisoner2Migration.calculationStatus).isEqualTo(CalculationStatus.CONFIRMED.name)
+
+    val prisoner1MigrationResponse = migrateAPrisoner(
+      LegacySentenceCalculationMigrationRequest(
+        listOf(
+          aMinimalLegacySentenceCalculationDto().copy(
+            nomisCalculationId = 198,
+            prisonerId = PRISONER_ONE_ID,
+            bookingId = PRISONER_ONE_OLD_BOOKING_ID,
+            commentText = "CRDS calc: ${confirmedPrisonerOneOldBookingId.calculationReference}",
+            calculationDate = LocalDateTime.now().minusDays(3),
+          ),
+        ),
+      ),
+      PRISONER_ONE_ID,
+    )
+    assertThat(prisoner1MigrationResponse.mappingResults).containsExactlyInAnyOrder(
+      LegacySentenceCalculationToCrdsMappingResult(198, confirmedPrisonerOneOldBookingId.calculationRequestId),
+    )
+    val confirmedPrisonerOneOldBookingIdCalculationRequestPostPrisoner1Migration = calculationRequestRepository.findById(confirmedPrisonerOneOldBookingId.calculationRequestId).get()
+    assertThat(confirmedPrisonerOneOldBookingIdCalculationRequestPostPrisoner1Migration.prisonerId).isEqualTo(PRISONER_ONE_ID)
+    assertThat(confirmedPrisonerOneOldBookingIdCalculationRequestPostPrisoner1Migration.calculationStatus).isEqualTo(CalculationStatus.CONFIRMED.name)
   }
 
   @Test
   fun `Will mark orphaned calculation requests as such post-migration`() {
-    val prelim = createPreliminaryCalculation(PRISONER_ID)
+    val prelim = createPreliminaryCalculation(PRISONER_ONE_ID)
     val confirmed = createConfirmCalculationForPrisoner(prelim.calculationRequestId)
 
-    val aNomisCalc = aMinimalLegacySentenceCalculationDto().copy(prisonerId = PRISONER_ID, calculationDate = LocalDateTime.of(2020, 1, 1, 10, 45))
+    val aNomisCalc = aMinimalLegacySentenceCalculationDto().copy(prisonerId = PRISONER_ONE_ID, calculationDate = LocalDateTime.of(2020, 1, 1, 10, 45))
     val request = LegacySentenceCalculationMigrationRequest(listOf(aNomisCalc))
 
-    val response = migrateAPrisoner(request, PRISONER_ID)
+    val response = migrateAPrisoner(request, PRISONER_ONE_ID)
 
     val mappingResult = response.mappingResults.first()
     assertThat(mappingResult.nomisCalculationId).isEqualTo(aNomisCalc.nomisCalculationId)
 
-    val legacySentenceCalculationsFromDb = legacySentenceCalculationRepository.getByPrisonerId(PRISONER_ID)
+    val legacySentenceCalculationsFromDb = legacySentenceCalculationRepository.getByPrisonerId(PRISONER_ONE_ID)
     assertThat(legacySentenceCalculationsFromDb).hasSize(1)
     assertThat(legacySentenceCalculationsFromDb.find { it.nomisCalculationId == aNomisCalc.nomisCalculationId }).isNotNull
 
@@ -400,7 +492,10 @@ class LegacySentenceCalculationMigrationIntTest(private val mockPrisonService: M
     .returnResult().responseBody!!
 
   companion object {
-    private const val PRISONER_ID = "default"
-    private const val CHANGED_PRISONER_ID = "otherpris"
+    private const val PRISONER_ONE_ID = "default"
+    private const val PRISONER_TWO_ID = "otherpris"
+    private const val PRISONER_ONE_OLD_BOOKING_ID = 1L
+    private const val BOOKING_ID_TO_MOVE = 2L
+    private const val PRISONER_TWO_OLD_BOOKING_ID = 3L
   }
 }
