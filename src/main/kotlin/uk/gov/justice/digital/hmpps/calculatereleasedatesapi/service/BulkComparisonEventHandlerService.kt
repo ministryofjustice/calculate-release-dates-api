@@ -140,7 +140,7 @@ class BulkComparisonEventHandlerService(
     }
 
     val previouslyCalculatedDates = if (featureToggles.useCrdsAsSourceOfDates) {
-      calculationRequestRepository.findFirstByBookingIdAndCalculationStatusOrderByCalculatedAtDesc(sourceData.prisonerDetails.bookingId, CalculationStatus.CONFIRMED.name).getOrNull()?.let { calculationRequest ->
+      calculationRequestRepository.findFirstByBookingIdAndCalculationStatusOrderByCalculatedAtDesc(sourceData.prisonerDetails.bookingId(), CalculationStatus.CONFIRMED.name).getOrNull()?.let { calculationRequest ->
         val finalDates = calculationRequest.calculationOutcomes.toBulkComparisonMap()
         when (calculationRequest.calculationType) {
           CalculationType.ENTERED_IN_NOMIS -> {
@@ -229,7 +229,7 @@ class BulkComparisonEventHandlerService(
         comparisonId = comparison.id(),
         person = personId,
         lastName = WordUtils.capitalizeFully(sourceData.prisonerDetails.lastName),
-        latestBookingId = sourceData.prisonerDetails.bookingId,
+        latestBookingId = sourceData.prisonerDetails.bookingId(),
         isMatch = mismatch.isMatch,
         isValid = mismatch.isValid,
         isFatal = false,
@@ -253,7 +253,7 @@ class BulkComparisonEventHandlerService(
 
   private fun hasExistingErsed(previouslyCalculatedDates: ComparableCalculatedDates?): Boolean = previouslyCalculatedDates?.datesForComparison[ReleaseDateType.ERSED] != null
 
-  private fun isEligibleForErsed(sourceData: CalculationSourceData): Boolean = ersedEligibilityService.sentenceIsEligible(sourceData.prisonerDetails.bookingId).isValid
+  private fun isEligibleForErsed(sourceData: CalculationSourceData): Boolean = ersedEligibilityService.sentenceIsEligible(sourceData.prisonerDetails.bookingId()).isValid
 
   private fun saveComparisonPersonWithFatalError(
     comparison: Comparison,

@@ -99,6 +99,28 @@ class OperativeSentenceEnvelopeIntTest(private val mockPrisonService: MockPrison
     )
   }
 
+  @Test
+  fun `should fail gracefully when there is no such prisoner`() {
+    mockPrisonService.stubPrisonerNotFound(PRISONER_ID)
+    webTestClient.get()
+      .uri("/operative-sentence-envelope/$PRISONER_ID")
+      .accept(MediaType.APPLICATION_JSON)
+      .headers(setAuthorisation(roles = listOf("CALCULATE_RELEASE_DATES__SENTENCE_ENVELOPE__RO")))
+      .exchange()
+      .expectStatus().isNotFound
+  }
+
+  @Test
+  fun `should fail gracefully when there is a prisoner but they have no booking`() {
+    mockPrisonService.stubPrisonerWithNoBooking(PRISONER_ID)
+    webTestClient.get()
+      .uri("/operative-sentence-envelope/$PRISONER_ID")
+      .accept(MediaType.APPLICATION_JSON)
+      .headers(setAuthorisation(roles = listOf("CALCULATE_RELEASE_DATES__SENTENCE_ENVELOPE__RO")))
+      .exchange()
+      .expectStatus().isNotFound
+  }
+
   private fun stubSentencesAndOffencesFromPrisonApi() {
     mockPrisonService.withStub(
       (

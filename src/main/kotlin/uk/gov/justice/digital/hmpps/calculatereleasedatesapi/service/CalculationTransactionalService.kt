@@ -271,7 +271,7 @@ class CalculationTransactionalService(
       dates = calculationResult.dates,
       effectiveSentenceLength = calculationResult.effectiveSentenceLength,
       prisonerId = sourceData.prisonerDetails.offenderNo,
-      bookingId = sourceData.prisonerDetails.bookingId,
+      bookingId = sourceData.prisonerDetails.bookingId(),
       calculationFragments = calculationFragments,
       calculationRequestId = calculationRequest.id(),
       calculationStatus = calculationStatus,
