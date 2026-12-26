@@ -49,7 +49,7 @@ class RemandPeriodsAgainstSentenceDateValidatorTest {
     val validationResult = validator.validate(sourceData)
 
     assertThat(validationResult).isNotEmpty()
-    assertThat(validationResult[0]).isEqualTo(ValidationMessage(ValidationCode.REMAND_ON_OR_AFTER_SENTENCE_DATE, listOf(testSentence.caseSequence.toString(), testSentence.lineSequence.toString())))
+    assertThat(validationResult[0]).isEqualTo(ValidationMessage(ValidationCode.REMAND_ON_OR_AFTER_SENTENCE_DATE, listOf("2020-01-01", " caseRef001", " at Bath Magistrates", "ADIMP", "description")))
   }
 
   @Test
@@ -114,6 +114,9 @@ class RemandPeriodsAgainstSentenceDateValidatorTest {
             SentenceTerms(0, 1, 0, 0, code = "IMP"),
           ),
           offences = listOf(offence),
+          "caseRef001",
+          "C001",
+          "Bath Magistrates",
         ),
         offence,
       ),
