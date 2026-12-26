@@ -16,8 +16,10 @@ import uk.gov.justice.digital.hmpps.calculatereleasedatesapi.exceptions.CrdWebEx
 import uk.gov.justice.digital.hmpps.calculatereleasedatesapi.model.OffenderKeyDates
 import uk.gov.justice.digital.hmpps.calculatereleasedatesapi.model.PrisonerReleaseDates
 import uk.gov.justice.digital.hmpps.calculatereleasedatesapi.model.ReleaseDateValue
+import uk.gov.justice.digital.hmpps.calculatereleasedatesapi.model.ReleaseDatesBulkResponse
 import uk.gov.justice.digital.hmpps.calculatereleasedatesapi.model.ReleaseDatesSource
 import uk.gov.justice.digital.hmpps.calculatereleasedatesapi.model.ReleaseDatesSourceType
+import uk.gov.justice.digital.hmpps.calculatereleasedatesapi.model.external.LatestBooking
 import uk.gov.justice.digital.hmpps.calculatereleasedatesapi.model.external.PrisonerDetails
 import java.time.LocalDate
 import java.time.LocalDateTime
@@ -85,6 +87,50 @@ class PrisonerReleaseDatesServiceTest {
         dates = emptyList(),
       ),
     )
+  }
+
+  @Test
+  fun `returns release dates for prisoners and notFound for prisoners that dont have a booking`() {
+    whenever(prisonService.getLatestBookingIds(listOf(prisonerNumber, "B2345CD", "Z9999ZZ"))).thenReturn(
+      listOf(LatestBooking(prisonerNumber, bookingId), LatestBooking("B2345CD", 7654321L)),
+    )
+    whenever(prisonService.getLatestOffenderKeyDates(listOf(bookingId, 7654321L))).thenReturn(
+      mapOf(
+        bookingId to keyDates(sentenceExpiryDate = LocalDate.of(2027, 12, 15)),
+        7654321L to null,
+      ),
+    )
+
+    assertThat(service.getReleaseDates(listOf(prisonerNumber, "B2345CD", "Z9999ZZ", prisonerNumber))).isEqualTo(
+      ReleaseDatesBulkResponse(
+        releaseDates = listOf(
+          PrisonerReleaseDates(
+            prisonerNumber = prisonerNumber,
+            source = ReleaseDatesSource(ReleaseDatesSourceType.BOOKING, bookingId),
+            dates = listOf(ReleaseDateValue(ReleaseDateType.SED, LocalDate.of(2027, 12, 15))),
+          ),
+          PrisonerReleaseDates(
+            prisonerNumber = "B2345CD",
+            source = ReleaseDatesSource(ReleaseDatesSourceType.BOOKING, 7654321L),
+            dates = emptyList(),
+          ),
+        ),
+        notFound = listOf("Z9999ZZ"),
+      ),
+    )
+    verify(prisonService).getLatestBookingIds(listOf(prisonerNumber, "B2345CD", "Z9999ZZ"))
+    verify(prisonService).getLatestOffenderKeyDates(listOf(bookingId, 7654321L))
+    verify(prisonService, never()).getOffenderDetail(prisonerNumber)
+  }
+
+  @Test
+  fun `rejects an empty list and a list over 1000`() {
+    assertThrows<CrdWebException> { service.getReleaseDates(emptyList()) }.also {
+      assertThat(it.status).isEqualTo(HttpStatus.BAD_REQUEST)
+    }
+    assertThrows<CrdWebException> { service.getReleaseDates(List(1001) { prisonerNumber }) }.also {
+      assertThat(it.status).isEqualTo(HttpStatus.BAD_REQUEST)
+    }
   }
 
   private fun keyDates(

@@ -4,6 +4,7 @@ import arrow.core.left
 import arrow.core.right
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
+import org.mockito.kotlin.any
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
 import org.mockito.kotlin.verify
@@ -124,6 +125,37 @@ class PrisonServiceTest {
     assertThat(keyDates).isEqualTo("Booking (123456) not found or has no calculations".left())
 
     verify(prisonApiClient, never()).getOffenderKeyDates(bookingId)
+  }
+
+  @Test
+  fun `should get offender key dates for bookings from CRDS db in one query if feature toggle is on`() {
+    val withCalculation = LegacySentenceCalculation.fromDto(aMinimalLegacySentenceCalculationDto(), null).copy(bookingId = 123456L)
+    val withoutCalculation = 7654321L
+    whenever(legacySentenceCalculationRepository.findLatestByBookingIdIn(listOf(withCalculation.bookingId, withoutCalculation))).thenReturn(listOf(withCalculation))
+
+    val keyDates = getPrisonService(FeatureToggles(useCrdsAsSourceOfDates = true)).getLatestOffenderKeyDates(listOf(withCalculation.bookingId, withoutCalculation))
+
+    assertThat(keyDates).isEqualTo(
+      mapOf(
+        withCalculation.bookingId to withCalculation.toOffenderKeyDates(),
+        withoutCalculation to null,
+      ),
+    )
+    verify(prisonApiClient, never()).getOffenderKeyDates(any<Long>())
+  }
+
+  @Test
+  fun `should get offender key dates for bookings from prison API if feature toggle is off`() {
+    val firstBookingId = 123456L
+    val secondBookingId = 7654321L
+    val expected = OffenderKeyDates(reasonCode = "NEW", calculatedAt = LocalDateTime.now(), calculatedByUserId = "username")
+    whenever(prisonApiClient.getOffenderKeyDates(firstBookingId)).thenReturn(expected.right())
+    whenever(prisonApiClient.getOffenderKeyDates(secondBookingId)).thenReturn("Booking ($secondBookingId) not found or has no calculations".left())
+
+    val keyDates = getPrisonService(FeatureToggles(useCrdsAsSourceOfDates = false)).getLatestOffenderKeyDates(listOf(firstBookingId, secondBookingId))
+
+    assertThat(keyDates).isEqualTo(mapOf(firstBookingId to expected, secondBookingId to null))
+    verify(legacySentenceCalculationRepository, never()).findLatestByBookingIdIn(any())
   }
 
   @Test

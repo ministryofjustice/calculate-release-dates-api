@@ -9,6 +9,7 @@ import uk.gov.justice.digital.hmpps.calculatereleasedatesapi.exceptions.CrdWebEx
 import uk.gov.justice.digital.hmpps.calculatereleasedatesapi.model.OffenderKeyDates
 import uk.gov.justice.digital.hmpps.calculatereleasedatesapi.model.PrisonerReleaseDates
 import uk.gov.justice.digital.hmpps.calculatereleasedatesapi.model.ReleaseDateValue
+import uk.gov.justice.digital.hmpps.calculatereleasedatesapi.model.ReleaseDatesBulkResponse
 import uk.gov.justice.digital.hmpps.calculatereleasedatesapi.model.ReleaseDatesSource
 import uk.gov.justice.digital.hmpps.calculatereleasedatesapi.model.ReleaseDatesSourceType
 
@@ -29,8 +30,30 @@ class PrisonerReleaseDatesService(
     return releaseDates(prisonerNumber, bookingId, individualDates(keyDates))
   }
 
+  fun getReleaseDates(prisonerNumbers: List<String>): ReleaseDatesBulkResponse {
+    if (prisonerNumbers.isEmpty() || prisonerNumbers.size > MAX_PRISONER_NUMBERS) {
+      throw CrdWebException("Between 1 and $MAX_PRISONER_NUMBERS prisoner numbers must be supplied.", HttpStatus.BAD_REQUEST)
+    }
+
+    val distinctPrisonerNumbers = prisonerNumbers.distinct()
+    val bookingsByPrisonerNumber = prisonService.getLatestBookingIds(distinctPrisonerNumbers).associateBy { it.offenderNo }
+    val foundBookings = distinctPrisonerNumbers.mapNotNull { prisonerNumber ->
+      bookingsByPrisonerNumber[prisonerNumber]?.bookingId?.let { bookingId -> prisonerNumber to bookingId }
+    }
+    val notFound = distinctPrisonerNumbers.filter { bookingsByPrisonerNumber[it] == null }
+    val keyDatesByBookingId = if (foundBookings.isEmpty()) {
+      emptyMap()
+    } else {
+      prisonService.getLatestOffenderKeyDates(foundBookings.map { it.second })
+    }
+    val releaseDates = foundBookings.map { (prisonerNumber, bookingId) ->
+      releaseDates(prisonerNumber, bookingId, keyDatesByBookingId[bookingId]?.let { individualDates(it) }.orEmpty())
+    }
+    return ReleaseDatesBulkResponse(releaseDates, notFound)
+  }
+
   private fun latestBookingId(prisonerNumber: String): Long = try {
-    prisonService.getOffenderDetail(prisonerNumber).bookingId
+    prisonService.getOffenderDetail(prisonerNumber).bookingId ?: throw CrdWebException("No booking id for $prisonerNumber", HttpStatus.NOT_FOUND)
   } catch (exception: WebClientResponseException) {
     if (HttpStatus.NOT_FOUND.isSameCodeAs(exception.statusCode)) {
       throw CrdWebException("Prisoner ($prisonerNumber) could not be found", HttpStatus.NOT_FOUND)
@@ -65,4 +88,8 @@ class PrisonerReleaseDatesService(
     keyDates.tariffDate?.let { ReleaseDateValue(ReleaseDateType.Tariff, it) },
     keyDates.tariffExpiredRemovalSchemeEligibilityDate?.let { ReleaseDateValue(ReleaseDateType.TERSED, it) },
   )
+
+  private companion object {
+    const val MAX_PRISONER_NUMBERS = 1000
+  }
 }

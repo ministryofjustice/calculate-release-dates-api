@@ -1,0 +1,22 @@
+services:
+  calculate-release-dates-db:
+    image: postgres:18
+    networks:
+      - hmpps
+    ports:
+      - "5432:5432"
+    environment:
+      - POSTGRES_PASSWORD=calculate_release_dates
+      - POSTGRES_USER=calculate_release_dates
+      - POSTGRES_DB=calculate_release_dates
+  localstack:
+    image: localstack/localstack:3
+    networks:
+      - hmpps
+    ports:
+      - "4566:4566"
+    environment:
+      - SERVICES=sns,sqs
+      - DEFAULT_REGION=eu-west-2
+networks:
+  hmpps:

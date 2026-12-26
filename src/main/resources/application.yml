@@ -169,6 +169,7 @@ feature-toggles:
   moveAndMergeEventsEnabled: ${MOVE_AND_MERGE_EVENTS_ENABLED:false}
   useCrdsAsSourceOfDates: ${USE_CRDS_AS_SOURCE_OF_DATES:false}
   useAgencyRegisterForPrisonNames: ${USE_AGENCY_REGISTER_FOR_PRISON_NAMES:false}
+  useSystemTokenToWriteToNomis: ${USE_SYSTEM_TOKEN_TO_WRITE_TO_NOMIS:false}
 
 prisonsWithNomisCalcDisabled: ${PRISONS_WITH_NOMIS_CALC_DISABLED:}
 

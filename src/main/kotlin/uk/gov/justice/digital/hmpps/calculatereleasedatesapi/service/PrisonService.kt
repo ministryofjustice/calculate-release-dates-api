@@ -1,15 +1,18 @@
 package uk.gov.justice.digital.hmpps.calculatereleasedatesapi.service
 
 import arrow.core.Either
+import arrow.core.getOrElse
 import arrow.core.left
 import arrow.core.right
 import org.slf4j.Logger
 import org.slf4j.LoggerFactory
 import org.springframework.core.codec.DecodingException
+import org.springframework.http.HttpStatus
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
 import uk.gov.justice.digital.hmpps.calculatereleasedatesapi.client.AgencyRegisterApiClient
 import uk.gov.justice.digital.hmpps.calculatereleasedatesapi.config.FeatureToggles
+import uk.gov.justice.digital.hmpps.calculatereleasedatesapi.exceptions.CrdWebException
 import uk.gov.justice.digital.hmpps.calculatereleasedatesapi.exceptions.NoValidReturnToCustodyDateException
 import uk.gov.justice.digital.hmpps.calculatereleasedatesapi.model.Agency
 import uk.gov.justice.digital.hmpps.calculatereleasedatesapi.model.NomisCalculationReason
@@ -69,6 +72,8 @@ class PrisonService(
 
   fun getOffenderDetail(prisonerId: String): PrisonerDetails = prisonApiClient.getOffenderDetail(prisonerId)
 
+  fun getLatestBookingIds(prisonerIds: List<String>) = prisonApiClient.getLatestBookingIds(prisonerIds)
+
   fun getBookingAndSentenceAdjustments(bookingId: Long, filterActive: Boolean = true): BookingAndSentenceAdjustments {
     val adjustments = prisonApiClient.getSentenceAndBookingAdjustments(bookingId)
     return BookingAndSentenceAdjustments(
@@ -116,7 +121,7 @@ class PrisonService(
   fun getCalculationsForAPrisonerId(prisonerId: String): List<SentenceCalculationSummary> {
     if (featureToggles.useCrdsAsSourceOfDates) {
       // limited to current booking as Prison API does that behind the scenes
-      val bookingId = getOffenderDetail(prisonerId).bookingId
+      val bookingId = getOffenderDetail(prisonerId).bookingId()
       return legacySentenceCalculationRepository.findByPrisonerIdAndBookingIdOrderByCalculationDateDesc(prisonerId, bookingId)
         .map { it.toSentenceCalculationSummary() }
     }
@@ -142,6 +147,22 @@ class PrisonService(
       return latestByBookingId?.toOffenderKeyDates()?.right() ?: "Booking ($bookingId) not found or has no calculations".left()
     }
     return prisonApiClient.getOffenderKeyDates(bookingId)
+  }
+
+  @Transactional(readOnly = true)
+  fun getLatestOffenderKeyDates(bookingIds: Collection<Long>): Map<Long, OffenderKeyDates?> {
+    if (featureToggles.useCrdsAsSourceOfDates) {
+      val latestByBookingId = legacySentenceCalculationRepository.findLatestByBookingIdIn(bookingIds).associate { it.bookingId to it.toOffenderKeyDates() }
+      return bookingIds.associateWith { latestByBookingId[it] }
+    }
+
+    // Not ideal to be making a prison-api call per bookingId, but this should be short-lived once we switch to useCrdsAsSourceOfDates
+    return bookingIds.associate { bookingId ->
+      bookingId to prisonApiClient.getOffenderKeyDates(bookingId).getOrElse { message ->
+        if (message == "Booking ($bookingId) not found or has no calculations") return@associate bookingId to null
+        throw CrdWebException(message, HttpStatus.INTERNAL_SERVER_ERROR)
+      }
+    }
   }
 
   @Transactional(readOnly = true)

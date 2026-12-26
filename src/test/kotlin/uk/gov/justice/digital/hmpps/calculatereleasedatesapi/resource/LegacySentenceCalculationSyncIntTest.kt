@@ -4,11 +4,13 @@ import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
+import org.springframework.data.repository.findByIdOrNull
 import org.springframework.http.MediaType.APPLICATION_JSON
 import org.springframework.test.context.jdbc.Sql
 import org.springframework.test.web.reactive.server.expectBody
 import uk.gov.justice.digital.hmpps.calculatereleasedatesapi.entity.CalculationType
 import uk.gov.justice.digital.hmpps.calculatereleasedatesapi.entity.LegacySentenceCalculationTest.Companion.aMinimalLegacySentenceCalculationDto
+import uk.gov.justice.digital.hmpps.calculatereleasedatesapi.enumerations.CalculationStatus
 import uk.gov.justice.digital.hmpps.calculatereleasedatesapi.enumerations.ReleaseDateType
 import uk.gov.justice.digital.hmpps.calculatereleasedatesapi.integration.IntegrationTestBase
 import uk.gov.justice.digital.hmpps.calculatereleasedatesapi.integration.wiremock.MockPrisonService
@@ -50,8 +52,10 @@ class LegacySentenceCalculationSyncIntTest(private val mockPrisonService: MockPr
 
     assertThat(response.nomisCalculationId).isEqualTo(aNomisCalc.nomisCalculationId)
     assertThat(response.crdsCalculationId).isNotNull
-    assertThat(calculationRequestRepository.findById(response.crdsCalculationId!!).getOrNull()?.calculationType).isEqualTo(CalculationType.ENTERED_IN_NOMIS)
     assertThat(legacySentenceCalculationRepository.getByPrisonerId(PRISONER_ID)).hasSize(1)
+    val firstCreatedRequest = calculationRequestRepository.findById(response.crdsCalculationId!!).getOrNull()
+    assertThat(firstCreatedRequest?.calculationType).isEqualTo(CalculationType.ENTERED_IN_NOMIS)
+    assertThat(firstCreatedRequest?.calculationStatus).isEqualTo(CalculationStatus.CONFIRMED.name)
 
     val anotherNomisCalc = aMinimalLegacySentenceCalculationDto().copy(prisonerId = PRISONER_ID, nomisCalculationId = 100, calculationDate = LocalDateTime.now())
 
@@ -59,8 +63,14 @@ class LegacySentenceCalculationSyncIntTest(private val mockPrisonService: MockPr
 
     assertThat(theSecondResponse.nomisCalculationId).isEqualTo(anotherNomisCalc.nomisCalculationId)
     assertThat(theSecondResponse.crdsCalculationId).isNotNull
-    assertThat(calculationRequestRepository.findById(theSecondResponse.crdsCalculationId!!).getOrNull()?.calculationType).isEqualTo(CalculationType.ENTERED_IN_NOMIS)
+    val secondCreatedRequest = calculationRequestRepository.findById(theSecondResponse.crdsCalculationId!!).getOrNull()
+    assertThat(secondCreatedRequest?.calculationType).isEqualTo(CalculationType.ENTERED_IN_NOMIS)
+    assertThat(secondCreatedRequest?.calculationStatus).isEqualTo(CalculationStatus.CONFIRMED.name)
     assertThat(legacySentenceCalculationRepository.getByPrisonerId(PRISONER_ID)).hasSize(2)
+
+    val firstCreatedRequestAfterSecondRequest = calculationRequestRepository.findById(response.crdsCalculationId).getOrNull()
+    assertThat(firstCreatedRequestAfterSecondRequest?.calculationType).isEqualTo(CalculationType.ENTERED_IN_NOMIS)
+    assertThat(firstCreatedRequestAfterSecondRequest?.calculationStatus).isEqualTo(CalculationStatus.CONFIRMED.name) // still confirmed as linked to a different nomis calc
   }
 
   @Test
@@ -83,15 +93,25 @@ class LegacySentenceCalculationSyncIntTest(private val mockPrisonService: MockPr
   fun `Can update a NOMIS only calc via sync`() {
     val aNomisCalc = aMinimalLegacySentenceCalculationDto().copy(prisonerId = PRISONER_ID, commentText = "Original comment")
 
-    val response = syncANewLegacyCalc(aNomisCalc)
-    assertThat(response.nomisCalculationId).isEqualTo(aNomisCalc.nomisCalculationId)
+    val createResponse = syncANewLegacyCalc(aNomisCalc)
+    assertThat(createResponse.nomisCalculationId).isEqualTo(aNomisCalc.nomisCalculationId)
+    val firstCreatedRequest = calculationRequestRepository.findById(createResponse.crdsCalculationId!!).getOrNull()
+    assertThat(firstCreatedRequest?.calculationType).isEqualTo(CalculationType.ENTERED_IN_NOMIS)
+    assertThat(firstCreatedRequest?.calculationStatus).isEqualTo(CalculationStatus.CONFIRMED.name)
 
     val updatedResponse = syncAnUpdatedLegacyCalc(aNomisCalc.copy(commentText = "Updated comment"))
     assertThat(updatedResponse.nomisCalculationId).isEqualTo(aNomisCalc.nomisCalculationId)
+    val createdRequestFromUpdate = calculationRequestRepository.findById(updatedResponse.crdsCalculationId!!).getOrNull()
+    assertThat(createdRequestFromUpdate?.calculationType).isEqualTo(CalculationType.ENTERED_IN_NOMIS)
+    assertThat(createdRequestFromUpdate?.calculationStatus).isEqualTo(CalculationStatus.CONFIRMED.name)
 
     val legacySentenceCalculation = legacySentenceCalculationRepository.getByPrisonerId(PRISONER_ID)
     assertThat(legacySentenceCalculation).hasSize(1)
     assertThat(legacySentenceCalculation.first().commentText).isEqualTo("Updated comment")
+
+    // should have created a new calculation_request on update and marked the old one as orphaned
+    val originalCreatedRequestAfterUpdate = calculationRequestRepository.findByIdOrNull(createResponse.crdsCalculationId)
+    assertThat(originalCreatedRequestAfterUpdate!!.calculationStatus).isEqualTo(CalculationStatus.ORPHANED.name)
   }
 
   @Test
@@ -118,13 +138,17 @@ class LegacySentenceCalculationSyncIntTest(private val mockPrisonService: MockPr
   fun `Can delete a NOMIS only calc via sync`() {
     val aNomisCalc = aMinimalLegacySentenceCalculationDto().copy(prisonerId = PRISONER_ID)
 
-    val response = syncANewLegacyCalc(aNomisCalc)
-    assertThat(response.nomisCalculationId).isEqualTo(aNomisCalc.nomisCalculationId)
+    val createResponse = syncANewLegacyCalc(aNomisCalc)
+    assertThat(createResponse.nomisCalculationId).isEqualTo(aNomisCalc.nomisCalculationId)
 
     syncADeletedLegacyCalc(aNomisCalc.nomisCalculationId)
 
     val legacySentenceCalculation = legacySentenceCalculationRepository.getByPrisonerId(PRISONER_ID)
     assertThat(legacySentenceCalculation).isEmpty()
+
+    // should have created a new calculation_request on create but marked as orphaned once deleted
+    val originalCreatedRequestAfterUpdate = calculationRequestRepository.findByIdOrNull(createResponse.crdsCalculationId!!)
+    assertThat(originalCreatedRequestAfterUpdate!!.calculationStatus).isEqualTo(CalculationStatus.ORPHANED.name)
   }
 
   @Test

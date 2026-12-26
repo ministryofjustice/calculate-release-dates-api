@@ -24,6 +24,7 @@ import uk.gov.justice.digital.hmpps.calculatereleasedatesapi.model.CaseLoad
 import uk.gov.justice.digital.hmpps.calculatereleasedatesapi.model.NomisCalculationReason
 import uk.gov.justice.digital.hmpps.calculatereleasedatesapi.model.OffenderKeyDates
 import uk.gov.justice.digital.hmpps.calculatereleasedatesapi.model.SentenceCalculationSummary
+import uk.gov.justice.digital.hmpps.calculatereleasedatesapi.model.external.LatestBooking
 import uk.gov.justice.digital.hmpps.calculatereleasedatesapi.model.external.PrisonApiSentenceAndOffences
 import uk.gov.justice.digital.hmpps.calculatereleasedatesapi.model.external.PrisonerDetails
 import uk.gov.justice.digital.hmpps.calculatereleasedatesapi.model.external.prisonapi.PrisonPeriod
@@ -220,6 +221,18 @@ class MockPrisonService(
     )
   }
 
+  fun stubLatestBookingIds(bookings: List<LatestBooking>) {
+    withStub(
+      post("/api/bookings/latest-booking-ids")
+        .willReturn(
+          aResponse()
+            .withHeader("Content-Type", "application/json")
+            .withBody(objectMapper.writeValueAsString(bookings))
+            .withStatus(200),
+        ),
+    )
+  }
+
   fun stubPrisoner(prisonerDetails: PrisonerDetails) {
     withStub(
       get("/api/offenders/${prisonerDetails.offenderNo}")
@@ -239,6 +252,18 @@ class MockPrisonService(
           aResponse()
             .withHeader("Content-Type", "application/json")
             .withStatus(404),
+        ),
+    )
+  }
+
+  fun stubPrisonerWithNoBooking(offenderNo: String) {
+    withStub(
+      get("/api/offenders/$offenderNo")
+        .willReturn(
+          aResponse()
+            .withHeader("Content-Type", "application/json")
+            .withBody("""{"offenderNo": "$offenderNo", "dateOfBirth": "2001-02-03"}""")
+            .withStatus(200),
         ),
     )
   }

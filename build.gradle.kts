@@ -6,7 +6,7 @@ import org.jlleitschuh.gradle.ktlint.tasks.KtLintFormatTask
 import org.openapitools.generator.gradle.plugin.tasks.GenerateTask
 
 plugins {
-  id("uk.gov.justice.hmpps.gradle-spring-boot") version "11.1.3"
+  id("uk.gov.justice.hmpps.gradle-spring-boot") version "11.1.6"
   id("org.springdoc.openapi-gradle-plugin") version "2.1.0"
   kotlin("plugin.spring") version "2.5.0"
   kotlin("plugin.jpa") version "2.5.0"
@@ -53,30 +53,31 @@ dependencies {
   runtimeOnly("org.flywaydb:flyway-database-postgresql")
   runtimeOnly("org.postgresql:postgresql:42.7.15")
 
-  implementation("io.arrow-kt:arrow-core:2.3.0.1")
-  implementation("io.hypersistence:hypersistence-utils-hibernate-71:3.16.0")
+  implementation("io.arrow-kt:arrow-core:2.4.0")
+  implementation("io.hypersistence:hypersistence-utils-hibernate-71:3.16.1")
 
   // OpenAPI
-  implementation("org.springdoc:springdoc-openapi-starter-webmvc-ui:3.2.1")
+  implementation("org.springdoc:springdoc-openapi-starter-webmvc-ui:3.3.0")
 
   implementation("com.amazonaws:amazon-sqs-java-messaging-lib:2.1.5")
   implementation("io.awspring.cloud:spring-cloud-aws-starter:4.2.2")
   implementation("io.awspring.cloud:spring-cloud-aws-core:4.2.2")
   implementation("io.awspring.cloud:spring-cloud-aws-sns:4.2.2")
   implementation("io.awspring.cloud:spring-cloud-aws-sqs:4.2.2")
-  implementation("org.springframework:spring-jms:7.1.0")
+  implementation("org.springframework:spring-jms:7.1.1")
   implementation("org.apache.commons:commons-text:1.15.0")
 
   // SQS
-  implementation("uk.gov.justice.service.hmpps:hmpps-sqs-spring-boot-starter:7.6.0")
+  implementation("uk.gov.justice.service.hmpps:hmpps-sqs-spring-boot-starter:7.7.0")
 
   // Test dependencies
-  testImplementation("org.wiremock:wiremock-standalone:3.13.2")
+  testImplementation("org.wiremock:wiremock-standalone:3.13.3")
   testImplementation("org.springframework.security:spring-security-test")
   testImplementation("org.springframework.boot:spring-boot-starter-webmvc-test")
   testImplementation("org.springframework.boot:spring-boot-starter-security-test")
   testImplementation("org.springframework.boot:spring-boot-webtestclient")
-  testImplementation("org.awaitility:awaitility-kotlin:4.4.0")
+  testImplementation("org.awaitility:awaitility:4.4.1")
+  testImplementation("org.awaitility:awaitility-kotlin:4.4.1")
   testImplementation("net.javacrumbs.json-unit:json-unit-assertj:6.4.1")
   testImplementation("io.swagger.parser.v3:swagger-parser-v2-converter:2.1.49")
   testImplementation("org.mockito:mockito-inline:5.2.0")
@@ -85,7 +86,7 @@ dependencies {
   testImplementation("org.testcontainers:localstack:1.21.4")
   testImplementation("org.testcontainers:postgresql:1.21.4")
   testImplementation("org.testcontainers:junit-jupiter:1.21.4")
-  testImplementation("io.github.hakky54:logcaptor:2.13.0")
+  testImplementation("io.github.hakky54:logcaptor:2.13.1")
   testImplementation("org.mockito.kotlin:mockito-kotlin")
   testImplementation("uk.gov.justice.service.hmpps:hmpps-kotlin-spring-boot-starter-test:3.1.0")
   testImplementation("javax.xml.bind:jaxb-api:2.3.1")
@@ -256,4 +257,17 @@ configure<KtlintExtension> {
 val compileKotlin: KotlinCompile by tasks
 compileKotlin.compilerOptions {
   freeCompilerArgs.set(listOf("-Xannotation-default-target=param-property"))
+}
+
+val testSuite = testing.suites.named<JvmTestSuite>("test")
+
+tasks.named<Test>("test") {
+  exclude("**/InitialiseDatabase.class")
+}
+
+tasks.register<Test>("initialiseDatabase") {
+  testClassesDirs = files(testSuite.map { it.sources.output.classesDirs })
+  classpath = files(testSuite.map { it.sources.runtimeClasspath })
+  include("**/InitialiseDatabase.class")
+  onlyIf { gradle.startParameter.taskNames.contains("initialiseDatabase") }
 }

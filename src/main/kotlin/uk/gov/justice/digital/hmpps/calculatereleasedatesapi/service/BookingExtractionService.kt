@@ -29,7 +29,7 @@ import uk.gov.justice.digital.hmpps.calculatereleasedatesapi.model.AppliedAdjust
 import uk.gov.justice.digital.hmpps.calculatereleasedatesapi.model.BotusSentence
 import uk.gov.justice.digital.hmpps.calculatereleasedatesapi.model.CalculableSentence
 import uk.gov.justice.digital.hmpps.calculatereleasedatesapi.model.CalculationResult
-import uk.gov.justice.digital.hmpps.calculatereleasedatesapi.model.ERSLegislation
+import uk.gov.justice.digital.hmpps.calculatereleasedatesapi.model.ERSSelectionStrategy
 import uk.gov.justice.digital.hmpps.calculatereleasedatesapi.model.Offender
 import uk.gov.justice.digital.hmpps.calculatereleasedatesapi.model.ReleaseDateCalculationBreakdown
 import uk.gov.justice.digital.hmpps.calculatereleasedatesapi.model.SentenceCalculation
@@ -441,24 +441,17 @@ class BookingExtractionService(
     sentenceGroups: List<List<CalculableSentence>>,
     mostRecentSentenceByAdjustedDeterminateReleaseDate: CalculableSentence,
   ): Boolean {
-    val latestEarlyReleaseSchemeEligibilitySentence = if (featureToggles.ersZeroEnabled) {
-      // find the latest of the latest ERS30/50 or earliest ERS Zero in the latest release sentence group
-      val releaseSentenceGroup = requireNotNull(sentenceGroups.find { group -> group.any { it == mostRecentSentenceByAdjustedDeterminateReleaseDate } }) { "Couldn't find release sentence group" }
-      val latestErs30Or50Sentence =
-        extractionService.mostRecentSentenceOrNull(
-          releaseSentenceGroup,
-          SentenceCalculation::earlyReleaseSchemeEligibilityDate,
-        ) { !it.sentenceCalculation.isImmediateRelease() && it.sentenceCalculation.breakdownByReleaseDateType[ERSED]!!.applicableErsLegislation in listOf(ERSLegislation.ERS50, ERSLegislation.ERS30) }
-
-      val earliestErsZeroSentence =
-        extractionService.earliestSentenceOrNull(
-          releaseSentenceGroup,
-          SentenceCalculation::earlyReleaseSchemeEligibilityDate,
-        ) { !it.sentenceCalculation.isImmediateRelease() && it.sentenceCalculation.breakdownByReleaseDateType[ERSED]!!.applicableErsLegislation == ERSLegislation.ERS_ZERO }
-      listOfNotNull(latestErs30Or50Sentence, earliestErsZeroSentence).maxByOrNull { it.sentenceCalculation.earlyReleaseSchemeEligibilityDate!! }
-    } else {
+    val releaseSentenceGroup = requireNotNull(sentenceGroups.find { group -> group.any { it == mostRecentSentenceByAdjustedDeterminateReleaseDate } }) { "Couldn't find release sentence group" }
+    val latestEarlyReleaseSchemeEligibilitySentence = if (releaseSentenceGroup.any { it.sentenceCalculation.breakdownByReleaseDateType[ERSED]?.ersCriteria?.selectionStrategy == ERSSelectionStrategy.LATEST }) {
+      // if there are any ERS50, ERS30 or defaulted-to-commencement-ERS0 we should use the latest of those dates and ignore any ERS0 that are set based on sentence date.
       extractionService.mostRecentSentenceOrNull(
-        sentences,
+        releaseSentenceGroup,
+        SentenceCalculation::earlyReleaseSchemeEligibilityDate,
+      ) { !it.sentenceCalculation.isImmediateRelease() && it.sentenceCalculation.breakdownByReleaseDateType[ERSED]!!.ersCriteria!!.selectionStrategy == ERSSelectionStrategy.LATEST }
+    } else {
+      // only if it's all sentence-date-based-ERS0 should we use the earliest of those
+      extractionService.earliestSentenceOrNull(
+        releaseSentenceGroup,
         SentenceCalculation::earlyReleaseSchemeEligibilityDate,
       ) { !it.sentenceCalculation.isImmediateRelease() }
     }

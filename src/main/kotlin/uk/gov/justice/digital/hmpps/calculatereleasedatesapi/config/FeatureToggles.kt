@@ -10,6 +10,7 @@ data class FeatureToggles(
   var moveAndMergeEventsEnabled: Boolean = false,
   var useCrdsAsSourceOfDates: Boolean = false,
   var useAgencyRegisterForPrisonNames: Boolean = false,
+  var useSystemTokenToWriteToNomis: Boolean = false,
 ) {
   fun toConfigItems(): List<ConfigItem> = listOf(
     ConfigItem("Adult HDC suspended (clean stop)", adultHdcSuspended.toString()),
@@ -17,5 +18,6 @@ data class FeatureToggles(
     ConfigItem("Prisoner merge & booking move events enabled", moveAndMergeEventsEnabled.toString()),
     ConfigItem("Use CRDS as the source of dates and not Prison API", useCrdsAsSourceOfDates.toString()),
     ConfigItem("Use Agency Register for prison name instead of Prison API", useAgencyRegisterForPrisonNames.toString()),
+    ConfigItem("Use System Token with Username when writing to NOMIS", useSystemTokenToWriteToNomis.toString()),
   )
 }

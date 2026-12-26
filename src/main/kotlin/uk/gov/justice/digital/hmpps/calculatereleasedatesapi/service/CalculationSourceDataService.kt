@@ -27,7 +27,7 @@ class CalculationSourceDataService(
   }
 
   fun getCalculationSourceData(prisonerDetails: PrisonerDetails, sourceDataLookupOptions: SourceDataLookupOptions, olderBookingsToInclude: List<Long> = emptyList()): CalculationSourceData {
-    var data = getBookingLevelSourceData(prisonerDetails, prisonerDetails.bookingId, sourceDataLookupOptions)
+    var data = getBookingLevelSourceData(prisonerDetails, prisonerDetails.bookingId(), sourceDataLookupOptions)
     olderBookingsToInclude.forEach {
       data = data.appendOlderBooking(getBookingLevelSourceData(prisonerDetails, it, sourceDataLookupOptions, olderBooking = true, newerBookingSentences = data.sentenceAndOffences.map { DistinctSentenceData(it) }))
     }

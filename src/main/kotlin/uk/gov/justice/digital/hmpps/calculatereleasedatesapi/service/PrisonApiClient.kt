@@ -12,6 +12,7 @@ import org.springframework.web.reactive.function.client.WebClient
 import org.springframework.web.reactive.function.client.WebClientResponseException
 import reactor.core.publisher.Mono
 import uk.gov.justice.digital.hmpps.calculatereleasedatesapi.client.loggingRetry
+import uk.gov.justice.digital.hmpps.calculatereleasedatesapi.config.FeatureToggles
 import uk.gov.justice.digital.hmpps.calculatereleasedatesapi.model.Agency
 import uk.gov.justice.digital.hmpps.calculatereleasedatesapi.model.CaseLoad
 import uk.gov.justice.digital.hmpps.calculatereleasedatesapi.model.NomisCalculationReason
@@ -19,6 +20,7 @@ import uk.gov.justice.digital.hmpps.calculatereleasedatesapi.model.OffenderKeyDa
 import uk.gov.justice.digital.hmpps.calculatereleasedatesapi.model.RestResponsePage
 import uk.gov.justice.digital.hmpps.calculatereleasedatesapi.model.SentenceCalculationSummary
 import uk.gov.justice.digital.hmpps.calculatereleasedatesapi.model.external.FixedTermRecallDetails
+import uk.gov.justice.digital.hmpps.calculatereleasedatesapi.model.external.LatestBooking
 import uk.gov.justice.digital.hmpps.calculatereleasedatesapi.model.external.OffenderFinePayment
 import uk.gov.justice.digital.hmpps.calculatereleasedatesapi.model.external.PrisonApiSentenceAndOffences
 import uk.gov.justice.digital.hmpps.calculatereleasedatesapi.model.external.PrisonerDetails
@@ -35,10 +37,23 @@ import java.time.LocalDate
 @Service
 class PrisonApiClient(
   @param:Qualifier("prisonApiUserAuthWebClient") private val userAuthWebClient: WebClient,
+  @param:Qualifier("usernameAwarePrisonApiWebClient") private val usernameAwarePrisonApiWebClient: WebClient,
   @param:Qualifier("prisonApiSystemAuthWebClient") private val systemAuthWebClient: WebClient,
+  private val featureToggles: FeatureToggles,
 ) {
   private inline fun <reified T : Any> typeReference() = object : ParameterizedTypeReference<T>() {}
   private val log = LoggerFactory.getLogger(this::class.java)
+
+  fun getLatestBookingIds(prisonerIds: List<String>): List<LatestBooking> {
+    log.info("Requesting latest booking ids for ${prisonerIds.size} prisoners")
+    return systemAuthWebClient.post()
+      .uri("/api/bookings/latest-booking-ids")
+      .bodyValue(prisonerIds)
+      .retrieve()
+      .bodyToMono(typeReference<List<LatestBooking>>())
+      .loggingRetry(log, "getLatestBookingIds(${prisonerIds.size})")
+      .block()!!
+  }
 
   fun getOffenderDetail(prisonerId: String): PrisonerDetails {
     log.info("Requesting details for prisoner $prisonerId")
@@ -83,7 +98,12 @@ class PrisonApiClient(
 
   fun postReleaseDates(bookingId: Long, updateOffenderDates: UpdateOffenderDates) {
     log.info("Writing release dates to NOMIS for bookingId $bookingId")
-    userAuthWebClient.post()
+    val webclient = if (featureToggles.useSystemTokenToWriteToNomis) {
+      usernameAwarePrisonApiWebClient
+    } else {
+      userAuthWebClient
+    }
+    webclient.post()
       .uri("/api/offender-dates/$bookingId")
       .bodyValue(updateOffenderDates)
       .retrieve()

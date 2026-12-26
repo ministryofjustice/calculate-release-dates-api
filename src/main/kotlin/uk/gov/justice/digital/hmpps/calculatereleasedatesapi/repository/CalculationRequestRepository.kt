@@ -120,7 +120,21 @@ interface CalculationRequestRepository : JpaRepository<CalculationRequest, Long>
   @Modifying
   fun mergePrisoners(fromPrisoner: String, toPrisoner: String, reason: PrisonerModifiedReason, timestamp: LocalDateTime = LocalDateTime.now())
 
-  @Query("UPDATE CalculationRequest SET prisonerId = :toPrisoner, prisonerModifiedReason = :reason, prisonerModifiedPreviousPrisonerId = :fromPrisoner, prisonerModifiedAt = :timestamp WHERE id = :calculationRequestId")
+  // this sets the status back to confirmed as it might have been orphaned by a migration of the previous prisoner
+  @Query("UPDATE CalculationRequest SET prisonerId = :toPrisoner, prisonerModifiedReason = :reason, prisonerModifiedPreviousPrisonerId = :fromPrisoner, prisonerModifiedAt = :timestamp, calculationStatus = 'CONFIRMED' WHERE id = :calculationRequestId")
   @Modifying
-  fun setPrisonerIdForCalculationRequest(calculationRequestId: Long, fromPrisoner: String, toPrisoner: String, reason: PrisonerModifiedReason, timestamp: LocalDateTime = LocalDateTime.now())
+  fun moveConfirmedCalculationRequestToPrisoner(calculationRequestId: Long, fromPrisoner: String, toPrisoner: String, reason: PrisonerModifiedReason, timestamp: LocalDateTime = LocalDateTime.now())
+
+  @Query(
+    """
+    UPDATE calculation_request cr
+    SET calculation_status = 'ORPHANED' 
+    WHERE cr.prisoner_id = :prisonerId
+    AND cr.calculation_status = 'CONFIRMED'
+    AND NOT EXISTS (SELECT calculation_request_id FROM legacy_sentence_calculations lsc WHERE lsc.prisoner_id = :prisonerId AND lsc.calculation_request_id = cr.id)
+    """,
+    nativeQuery = true,
+  )
+  @Modifying
+  fun hideOrphanedConfirmedCalculationRequests(prisonerId: String)
 }
